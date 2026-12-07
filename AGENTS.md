@@ -1,0 +1,140 @@
+# AGENTS.md — SV08 Max Panel
+
+Guidance for AI agents working in this repository. Keep this file in sync as the
+project grows, and add reusable skills under `skills/` as we discover them.
+
+## Project
+
+A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**,
+driven through Moonraker. It replaces the proprietary `makerbase-client` /
+`zhongchuang_klipper` while keeping the stock panel usable.
+
+- Repo: https://github.com/zingo/sv08max-panel
+- License: **MIT** (`LICENSE`)
+- Plan/spec: `PLAN.md`
+- Target: Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
+- Panel: **TJC4827X243_011C**, 480×272, 16 MB flash, `/dev/ttyS4` @ 115200 8N1
+- Integration: **Moonraker** only. This is a standalone service, not a Klipper
+  plugin.
+- Status: **scaffold implemented** — serial/TJC, Moonraker client/state, and a
+  compatibility-mode main page. Hardware testing pending.
+
+### Supported hardware / scope
+
+- **v1 target:** Sovol SV08 Max stock **TJC4827X243_011C** (480×272, TJC).
+- **Not this stack:** SV08 and Zero stock LCD + rotary-knob screens; the M1D's
+  5" Linux RGB/DSI display (Klipper + Mainsail → KlipperScreen/HelixScreen);
+  optional 5" HDMI KlipperScreens.
+- Keep the **core generic** (TJC protocol, serial, Moonraker, state, UI
+  primitives) and put printer/page mappings in `profiles/`.
+- Keep the product/repo name `sv08max-panel` for v1. A future
+  `klipper-tjc-panel` / `tjc-panel` can add other TJC4827X243-based printers
+  with different page maps/TFTs. Avoid “Sovol panel” as a broad name.
+
+## Current state
+
+- `PLAN.md` — full spec: panel facts, feature inventory, Moonraker mapping,
+  architecture, milestones, security, licensing.
+- `LICENSE` — MIT.
+- Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
+- `tests/` — 15 unit tests (protocol parser/encoding, state merge).
+- `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
+- No CI yet; no on-printer verification yet.
+
+## Strategy
+
+1. **Compatibility mode first (v1):** Python rewrite that reuses the stock TFT
+   pages/objects. No flashing, no canvas.
+   - Page IDs from the vendor `include/ui.h` (`TJC_PAGE_*`).
+   - Component events: `0x65` (page/widget/event), `0x70` (Wi-Fi keyboard),
+     `0x71` (slider/numeric set).
+   - Update existing objects: `.txt`, `.val`, `.picc`, `.pco`, `vis`, `tsw`.
+2. **Canvas mode later:** stock page 1 (`TJC_PAGE_STARTING`) as canvas,
+   `sendxy=1`, raw `0x67` touch; page 10 (`MAIN`) + fill as fallback.
+3. **Custom TFT (future):** MIT Slate `none_10` or Apache-2.0 KlipperLCD HMI,
+   recompiled for `TJC4827X243_011C`. Keep the stock TFT as rollback.
+
+## Proven panel facts
+
+- `bkcmd=3` → `0x01 FF FF FF` (ack).
+- `page 1` = `TJC_PAGE_STARTING`; `page 10` = `TJC_PAGE_MAIN`.
+- `sendxy=1` → raw touch:
+  `0x67 XH XL YH YL event FF FF FF` (event `0x01` press, `0x00` release).
+- Drawing primitives verified: `fill`, `draw`, `line`, `cir`, `cirs`, `xstr`.
+- Page 1 canvas: fill covers the starting screen, page stays put, only raw
+  `0x67` events (no `0x65` component events).
+- Watch for parser desync; validate packet boundaries and reject X>479/Y>271.
+
+## Conventions
+
+- Python 3.9 target (Debian 11). Prefer `asyncio`, `pyserial`, `websockets`,
+  `aiohttp`, `tomli` (Python <3.11). No compilation on the printer.
+- Use SPDX headers in new source files:
+  `# SPDX-License-Identifier: MIT` and a copyright line.
+- **Do not copy** vendor `zhongchuang` code or GPLv3 code from
+  `display_connector` / `klipmi`. Use them as behavioural references only.
+- Do not redistribute the vendor TFT (`众创klipper.tft`).
+- Never use `shell=True` or build shell strings from file names/UI input.
+- Confirm destructive actions (cancel print, reboot, update, flash).
+- Do not auto-hide Klipper `shutdown`/`error`/MCU faults.
+- Keep Moonraker API calls feature-detected; optional objects are optional.
+- Prefer compatibility mode until a feature is explicitly moved to canvas.
+
+## Commands
+
+```bash
+# from your PC: copy the working tree to the printer (rsync, tar fallback)
+tools/deploy.sh
+
+# on the printer: create venv/config
+cd /home/sovol/sv08maxpanel && ./install.sh
+
+# on the printer: test the new app, auto-restore stock on exit/Ctrl+C
+sudo tools/test-panel.sh
+
+# syntax check
+python3 -m compileall -q sv08maxpanel tests
+
+# unit tests (no printer needed)
+python3 -m unittest discover -s tests -v
+
+# stop/start the stock client manually
+sudo systemctl stop makerbase-client
+sudo systemctl start makerbase-client
+```
+
+## Testing expectations
+
+- Unit tests for TJC encoding, `0x67`/`0x65` parsing, hit-testing, state merge,
+  config, error filtering.
+- Fake serial/pty + mock Moonraker for integration tests.
+- Hardware checks on the SV08 Max: page navigation, temperatures, print
+  start/pause/cancel, files, network, update confirmation.
+- Read-only screens must not issue writes.
+
+## Skills
+
+Implemented:
+
+- `deploy-and-test` — `skills/deploy-and-test/SKILL.md`: rsync/tar deploy,
+  safe `test-panel.sh` run with stock-UI restore, remote/automated test, logs,
+  and known Python 3.9/Moonraker pitfalls.
+
+Planned candidates:
+
+- `panel-protocol` — TJC command/return-data reference and safe helpers.
+- `moonraker-api` — verified methods and object subscriptions.
+- `hardware-test` — on-printer verification checklist.
+- `release` — versioning, CI, GitHub release, changelog.
+
+When adding a skill, keep it short, self-contained, and include exact commands
+or code references. Update this section and `PLAN.md` if it affects the spec.
+
+## References
+
+- `PLAN.md`
+- Moonraker API docs: https://moonraker.readthedocs.io/
+- `b-scherer/neptune-ui` (MIT) — canvas architecture/raw touch reference
+- `OpenNeptune3D/display_firmware` (MIT) — Slate `none_10` HMI/TFT base
+- `joakimtoe/KlipperLCD` (Apache-2.0) — TJC4827X243 HMI/TFT base
+- `cmyfqwq/tjc-hmi-toolkit` (MIT) — `.HMI` editing/repacking

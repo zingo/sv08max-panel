@@ -39,6 +39,35 @@
 
 ---
 
+### Supported hardware and scope
+
+The stock screens across Sovol's current printers are **not the same**:
+
+| Printer | Stock display | Stack | This project? |
+|---|---|---|---|
+| **Sovol SV08 Max** | 4.3" **TJC4827X243_011C**, 480×272 | TJC/Nextion serial | **Yes — v1 target** |
+| **Sovol SV08** | LCD + rotary knob | Knob/LCD | No |
+| **Sovol Zero** | Same LCD + rotary knob as SV08 | Knob/LCD | No |
+| **Sovol M1D** | 5" RGB/DSI display on the SOC board | Linux framebuffer (Klipper + Mainsail) | No — KlipperScreen/HelixScreen territory |
+| Optional SV08/Zero 5" HDMI screen | 800×480 HDMI | Linux framebuffer | No — KlipperScreen |
+
+So this is a **TJC panel client**, not a generic "Sovol panel" client. The
+SV08/Zero stock screens and the M1D's Linux display need a different stack.
+
+**Naming and reuse:**
+
+- Keep the product/repo name **`sv08max-panel`** for v1; the stock page maps and
+  object names are SV08 Max-specific.
+- Keep the **core generic**: TJC protocol, serial transport, Moonraker client,
+  state, and UI primitives must not hardcode SV08 Max concepts.
+- Put printer/page mapping in profiles, e.g. `profiles/sv08max.py`, so a later
+  `klipper-tjc-panel` / `tjc-panel` can support other TJC4827X243-based printers
+  (Elegoo/QIDI/etc.) with different page maps and TFT firmware.
+- Do not broaden the name to "Sovol panel" — SV08, Zero, and M1D use different
+  display architectures.
+
+---
+
 ## 2. Panel facts and proven protocol
 
 Confirmed on the live printer:
@@ -145,7 +174,7 @@ Recommended approach:
 |                          ^                                    |
 |                          | JSON-RPC + HTTP                    |
 |                 +--------+---------+                          |
-|                 |  sv08panel (this) |  Python asyncio service |
+|                 |  sv08maxpanel (this) |  Python asyncio service |
 |                 +--+-----------+---+                          |
 |                    |           |                              |
 |            /dev/ttyS4      NetworkManager / OS                |
@@ -546,10 +575,10 @@ timelapse = true
   optional `Pillow` for thumbnails.
 - Install:
   ```bash
-  python3 -m venv /home/sovol/sv08panel/venv
-  /home/sovol/sv08panel/venv/bin/pip install -r requirements.txt
+  python3 -m venv /home/sovol/sv08maxpanel/venv
+  /home/sovol/sv08maxpanel/venv/bin/pip install -r requirements.txt
   ```
-- systemd unit `sv08panel.service`:
+- systemd unit `sv08maxpanel.service`:
   ```ini
   [Unit]
   Description=SV08 Max TJC panel client
@@ -559,7 +588,7 @@ timelapse = true
 
   [Service]
   Type=simple
-  ExecStart=/home/sovol/sv08panel/venv/bin/python -m sv08panel
+  ExecStart=/home/sovol/sv08maxpanel/venv/bin/python -m sv08maxpanel
   Restart=always
   RestartSec=3
   # user: see Security
@@ -570,11 +599,11 @@ timelapse = true
 - Disable the vendor client while testing:
   ```bash
   sudo systemctl disable --now makerbase-client.service
-  sudo systemctl enable --now sv08panel.service
+  sudo systemctl enable --now sv08maxpanel.service
   ```
 - Rollback:
   ```bash
-  sudo systemctl disable --now sv08panel.service
+  sudo systemctl disable --now sv08maxpanel.service
   sudo systemctl enable --now makerbase-client.service
   ```
 

@@ -1,0 +1,77 @@
+# sv08max-panel
+
+A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**
+(`TJC4827X243_011C`), driven through **Moonraker**. It is a standalone service,
+not a Klipper plugin.
+
+- Full spec and roadmap: [`PLAN.md`](PLAN.md)
+- Agent guidance: [`AGENTS.md`](AGENTS.md)
+- License: MIT
+
+## Supported hardware
+
+This is a **TJC / Nextion serial-panel client**, not a generic “Sovol panel”
+client. Stock Sovol displays differ:
+
+| Printer | Stock display | This project? |
+|---|---|---|
+| **SV08 Max** | 4.3" TJC4827X243_011C, 480×272 | **Yes — v1 target** |
+| SV08 / Zero | LCD + rotary knob | No |
+| M1D | 5" RGB/DSI Linux display (Klipper + Mainsail) | No — KlipperScreen/HelixScreen stack |
+| Optional 5" HDMI screens | 800×480 HDMI | No — KlipperScreen |
+
+The core is kept generic; printer-specific page maps belong in profiles so a
+future `tjc-panel` can support other TJC4827X243 printers.
+
+## Strategy
+
+1. **Compatibility mode (v1):** reuse the stock TFT pages/objects and reimplement
+   the existing client in Python. No screen flashing.
+2. **Canvas mode (later):** use the panel as a canvas for new/revamped screens.
+3. **Custom TFT (future):** optional, if custom fonts/icons/widgets are needed.
+
+## Deploy from your PC
+
+```bash
+# rsync if available, otherwise tar over ssh
+tools/deploy.sh
+
+# override defaults if needed
+REMOTE=sovol@192.168.0.5 DEST=/home/sovol/sv08maxpanel tools/deploy.sh
+```
+
+## Quick start (target)
+
+```bash
+cd /home/sovol/sv08maxpanel
+./install.sh
+nano sv08maxpanel.toml                 # review config
+
+# test without changing boot: stop stock, run new, Ctrl+C restores stock
+sudo tools/test-panel.sh
+```
+
+`tools/test-panel.sh` stops `makerbase-client`, runs the new app, and restarts
+the stock UI when the app exits (including Ctrl+C). Because the new systemd
+service is not enabled, a power cycle still boots the stock UI.
+
+A sample config is in [`sv08maxpanel.toml.example`](sv08maxpanel.toml.example).
+The systemd unit is in [`systemd/sv08maxpanel.service`](systemd/sv08maxpanel.service):
+
+```bash
+sudo usermod -aG dialout sovol       # serial access (log out/in afterwards)
+sudo cp systemd/sv08maxpanel.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sv08maxpanel.service
+```
+
+Rollback to the stock UI:
+
+```bash
+sudo systemctl start makerbase-client
+```
+
+## Status
+
+Early scaffold: serial/TJC protocol, raw-touch parser, Moonraker client/state,
+and a compatibility-mode main page. See `PLAN.md` for milestones.
