@@ -1,0 +1,68 @@
+import unittest
+
+from sv08maxpanel.moonraker.state import Heater, PrinterState
+
+
+class StateTests(unittest.TestCase):
+    def test_full_status(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "extruder": {"temperature": 210.5, "target": 215.0},
+                "heater_bed": {"temperature": 60.0, "target": 60.0},
+                "heater_generic chamber_temp": {
+                    "temperature": 35.0,
+                    "target": 40.0,
+                },
+                "webhooks": {"state": "ready", "state_message": "ok"},
+                "print_stats": {
+                    "state": "printing",
+                    "filename": "part.gcode",
+                },
+                "display_status": {"progress": 0.25},
+            }
+        )
+        self.assertEqual(state.extruder, Heater(210.5, 215.0))
+        self.assertEqual(state.bed, Heater(60.0, 60.0))
+        self.assertEqual(state.chamber, Heater(35.0, 40.0))
+        self.assertEqual(state.klippy_state, "ready")
+        self.assertEqual(state.print_state, "printing")
+        self.assertEqual(state.filename, "part.gcode")
+        self.assertEqual(state.progress, 25.0)
+
+    def test_partial_update_keeps_other_values(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "extruder": {"temperature": 200.0, "target": 210.0},
+                "heater_bed": {"temperature": 50.0, "target": 55.0},
+            }
+        )
+        state.apply_status({"extruder": {"temperature": 205.0}})
+        self.assertEqual(state.extruder.temperature, 205.0)
+        self.assertEqual(state.extruder.target, 210.0)
+        self.assertEqual(state.bed.temperature, 50.0)
+        self.assertEqual(state.bed.target, 55.0)
+
+    def test_chamber_partial_keeps_target(self):
+        state = PrinterState()
+        state.apply_status(
+            {"heater_generic chamber_temp": {"temperature": 30.0, "target": 35.0}}
+        )
+        state.apply_status(
+            {"heater_generic chamber_temp": {"temperature": 31.0}}
+        )
+        self.assertIsNotNone(state.chamber)
+        self.assertEqual(state.chamber.temperature, 31.0)
+        self.assertEqual(state.chamber.target, 35.0)
+
+    def test_progress_clamped(self):
+        state = PrinterState()
+        state.apply_status({"display_status": {"progress": 1.5}})
+        self.assertEqual(state.progress, 100.0)
+        state.apply_status({"display_status": {"progress": -0.5}})
+        self.assertEqual(state.progress, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

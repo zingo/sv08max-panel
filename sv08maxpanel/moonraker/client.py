@@ -1,0 +1,141 @@
+"""Minimal Moonraker JSON-RPC client over WebSocket."""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+import json
+import logging
+from typing import Any, Dict, Optional
+
+import websockets
+
+from .state import PrinterState
+
+log = logging.getLogger(__name__)
+
+DESIRED_OBJECTS = [
+    "extruder",
+    "heater_bed",
+    "heater_generic chamber_temp",
+    "gcode_move",
+    "toolhead",
+    "print_stats",
+    "display_status",
+    "webhooks",
+]
+
+IDENTIFY = {
+    "client_name": "sv08maxpanel",
+    "version": "0.1.0",
+    "type": "web",
+    "url": "https://github.com/zingo/sv08max-panel",
+}
+
+
+class MoonrakerClient:
+    def __init__(self, websocket_url: str, state: PrinterState) -> None:
+        self.url = websocket_url
+        self.state = state
+        self._ws: Optional[Any] = None
+        self._pending: Dict[int, asyncio.Future] = {}
+        self._ids = itertools.count(1)
+        self._send_lock = asyncio.Lock()
+
+    async def run(self) -> None:
+        backoff = 1.0
+        while True:
+            try:
+                async with websockets.connect(
+                    self.url, ping_interval=20, ping_timeout=20
+                ) as ws:
+                    self._ws = ws
+                    backoff = 1.0
+                    log.info("moonraker: connected to %s", self.url)
+                    receive_task = asyncio.create_task(self._receive(ws))
+                    try:
+                        await self._subscribe(ws)
+                        await receive_task
+                    finally:
+                        receive_task.cancel()
+                        await asyncio.gather(receive_task, return_exceptions=True)
+                        for future in self._pending.values():
+                            if not future.done():
+                                future.cancel()
+                        self._pending.clear()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                log.warning("moonraker: disconnected: %s", exc)
+            finally:
+                self._ws = None
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2.0, 30.0)
+
+    async def _receive(self, ws: Any) -> None:
+        async for raw in ws:
+            try:
+                message = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+
+            msg_id = message.get("id")
+            if msg_id in self._pending:
+                log.info("moonraker: response id=%s", msg_id)
+                future = self._pending.pop(msg_id)
+                if not future.done():
+                    future.set_result(message)
+                continue
+
+            method = message.get("method")
+            if method == "notify_status_update":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_status(params[0])
+
+    async def _request(
+        self, method: str, params: Optional[dict] = None, timeout: float = 10.0
+    ) -> dict:
+        ws = self._ws
+        if ws is None:
+            raise ConnectionError("Moonraker is not connected")
+        request_id = next(self._ids)
+        future = asyncio.get_running_loop().create_future()
+        self._pending[request_id] = future
+        payload = {"jsonrpc": "2.0", "method": method, "id": request_id}
+        if params is not None:
+            payload["params"] = params
+        log.info("moonraker: request %s id=%s", method, request_id)
+        try:
+            async with self._send_lock:
+                await ws.send(json.dumps(payload))
+            result = await asyncio.wait_for(future, timeout)
+            log.info("moonraker: response %s id=%s", method, request_id)
+            return result
+        except asyncio.TimeoutError:
+            log.warning("moonraker: timeout %s id=%s", method, request_id)
+            raise
+        finally:
+            self._pending.pop(request_id, None)
+
+    async def _subscribe(self, ws: Any) -> None:
+        log.info("moonraker: identifying")
+        await self._request("server.connection.identify", IDENTIFY)
+        log.info("moonraker: listing objects")
+        listed = await self._request("printer.objects.list")
+        available = set((listed.get("result") or {}).get("objects") or [])
+        objects = {name: None for name in DESIRED_OBJECTS if name in available}
+        log.info("moonraker: subscribing to %d objects: %s", len(objects), sorted(objects))
+        response = await self._request(
+            "printer.objects.subscribe", {"objects": objects}
+        )
+        status = (response.get("result") or {}).get("status")
+        if isinstance(status, dict):
+            self.state.apply_status(status)
+        log.info("moonraker: subscribed to %d objects", len(objects))
+
+    async def gcode(self, script: str) -> None:
+        try:
+            await self._request("printer.gcode.script", {"script": script})
+        except Exception as exc:
+            log.warning("moonraker: gcode failed (%s): %s", script, exc)

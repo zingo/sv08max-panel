@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Copy this project to the printer. Run from your PC.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+REMOTE="${REMOTE:-sovol@192.168.0.5}"
+DEST="${DEST:-/home/sovol/sv08maxpanel}"
+
+EXCLUDES=(
+  --exclude='.git/'
+  --exclude='venv/'
+  --exclude='.venv/'
+  --exclude='__pycache__/'
+  --exclude='*.pyc'
+  --exclude='sv08maxpanel.toml'
+  --exclude='dist/'
+  --exclude='build/'
+)
+
+echo "Copying $REPO_ROOT -> $REMOTE:$DEST"
+ssh "$REMOTE" "mkdir -p '$DEST'"
+
+if command -v rsync >/dev/null 2>&1 \
+  && ssh "$REMOTE" 'command -v rsync >/dev/null 2>&1'; then
+  echo "Using rsync"
+  rsync -av --delete "${EXCLUDES[@]}" "$REPO_ROOT/" "$REMOTE:$DEST/"
+else
+  echo "rsync not available on both ends; using tar over ssh"
+  echo "(removed files are not deleted in this mode)"
+  tar -C "$REPO_ROOT" "${EXCLUDES[@]}" -czf - . \
+    | ssh "$REMOTE" "tar -xzf - -C '$DEST'"
+fi
+
+cat <<EOF
+
+Transferred to $REMOTE:$DEST
+
+On the printer:
+  cd $DEST
+  ./install.sh
+  sudo tools/test-panel.sh
+EOF

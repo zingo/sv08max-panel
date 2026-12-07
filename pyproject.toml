@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sv08maxpanel"
+version = "0.1.0"
+description = "Python client for the Sovol SV08 Max stock TJC4827X243_011C screen"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Zingo Andersen" }]
+dependencies = [
+  "pyserial>=3.5",
+  "websockets>=11,<14",
+  "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.scripts]
+sv08maxpanel = "sv08maxpanel.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["sv08maxpanel*"]

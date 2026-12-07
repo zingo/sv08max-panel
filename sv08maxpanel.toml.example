@@ -1,0 +1,15 @@
+[panel]
+port = "/dev/ttyS4"
+baud = 115200
+canvas_page = 1          # stock TJC_PAGE_STARTING; fallback: 10 (MAIN)
+fast_baud = 921600
+
+[moonraker]
+url = "http://localhost:7125"
+websocket = "ws://localhost:7125/websocket"
+
+[ui]
+theme = "dark"
+language = "en"
+error_auto_dismiss_sec = 8
+ignored_errors = ["Unknown command: LOG_Z"]
