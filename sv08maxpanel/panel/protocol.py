@@ -30,35 +30,35 @@ def _escape(value: str) -> str:
 
 
 def page(page_id: int) -> bytes:
-    return _cmd(f"page {int(page_id)}")
+    return _cmd(f"page {page_id}")
 
 
 def text(obj: str, value: object) -> bytes:
     return _cmd(f'{obj}.txt="{_escape(str(value))}"')
 
 
-def number(obj: str, value: object) -> bytes:
-    return _cmd(f"{obj}.val={int(value)}")
+def number(obj: str, value: int) -> bytes:
+    return _cmd(f"{obj}.val={value}")
 
 
-def add(obj: str, channel: object, value: object) -> bytes:
-    return _cmd(f"add {obj},{channel},{int(value)}")
+def add(obj: str, channel: int, value: int) -> bytes:
+    return _cmd(f"add {obj},{channel},{value}")
 
 
-def visibility(obj: str, state: object) -> bytes:
-    return _cmd(f"vis {obj},{int(state)}")
+def visibility(obj: str, state: int) -> bytes:
+    return _cmd(f"vis {obj},{state}")
 
 
-def touch_enabled(obj: str, state: object) -> bytes:
-    return _cmd(f"tsw {obj},{int(state)}")
+def touch_enabled(obj: str, state: int) -> bytes:
+    return _cmd(f"tsw {obj},{state}")
 
 
-def color(obj: str, value: object) -> bytes:
-    return _cmd(f"{obj}.pco={int(value)}")
+def color(obj: str, value: int) -> bytes:
+    return _cmd(f"{obj}.pco={value}")
 
 
-def picture(obj: str, value: object) -> bytes:
-    return _cmd(f"{obj}.picc={int(value)}")
+def picture(obj: str, value: int) -> bytes:
+    return _cmd(f"{obj}.picc={value}")
 
 
 def beep(ms: int = 100) -> bytes:

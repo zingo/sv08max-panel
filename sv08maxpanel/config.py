@@ -11,7 +11,7 @@ try:
     import tomllib
 except ModuleNotFoundError:  # Python < 3.11
     try:
-        import tomli as tomllib  # type: ignore
+        import tomli as tomllib
     except ModuleNotFoundError as exc:  # pragma: no cover
         raise RuntimeError(
             "Python 3.9/3.10 need 'tomli' installed (see requirements.txt)"

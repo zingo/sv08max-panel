@@ -15,7 +15,8 @@ from ..compat.sv08max.objects import (
 )
 from ..config import UiConfig
 from ..moonraker.state import Heater, PrinterState
-from ..panel.protocol import add, color as color_cmd, text
+from ..panel.protocol import add, text
+from ..panel.protocol import color as color_cmd
 from ..panel.serial import Panel
 from ..theme import heat_color, pulse_color, target_color
 
@@ -48,8 +49,8 @@ class MainScreen:
             self._set_text(CHAMBER_TEMP, "X/")
             self._set_text(CHAMBER_TARGET, "X")
 
-        self.panel.send(add(TEMP_GRAPH, "0", _graph_value(state.extruder.temperature)))
-        self.panel.send(add(TEMP_GRAPH, "1", _graph_value(state.bed.temperature)))
+        self.panel.send(add(TEMP_GRAPH, 0, _graph_value(state.extruder.temperature)))
+        self.panel.send(add(TEMP_GRAPH, 1, _graph_value(state.bed.temperature)))
 
     def animate(self, now: float) -> None:
         self._animate_current(

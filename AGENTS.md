@@ -95,6 +95,10 @@ cd /home/sovol/sv08maxpanel && ./install.sh
 # on the printer: test the new app, auto-restore stock on exit/Ctrl+C
 sudo tools/test-panel.sh
 
+# static checks (from repo root; install once with pip install -e '.[dev]')
+ruff check .
+mypy sv08maxpanel
+
 # syntax check
 python3 -m compileall -q sv08maxpanel tests
 
