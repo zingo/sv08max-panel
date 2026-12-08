@@ -1,5 +1,7 @@
 # sv08max-panel
 
+[![CI](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml)
+
 A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**
 (`TJC4827X243_011C`), driven through **Moonraker**. It is a standalone service,
 not a Klipper plugin.
@@ -20,8 +22,9 @@ client. Stock Sovol displays differ:
 | M1D | 5" RGB/DSI Linux display (Klipper + Mainsail) | No — KlipperScreen/HelixScreen stack |
 | Optional 5" HDMI screens | 800×480 HDMI | No — KlipperScreen |
 
-The core is kept generic; printer-specific page maps belong in profiles so a
-future `tjc-panel` can support other TJC4827X243 printers.
+The core is kept generic; printer-specific page maps live in
+`sv08maxpanel/compat/sv08max/` so a future `tjc-panel` can support other
+TJC4827X243 printers.
 
 ## Strategy
 
@@ -74,6 +77,17 @@ Rollback to the stock UI:
 ```bash
 sudo systemctl start makerbase-client
 ```
+
+## Development checks
+
+```bash
+python3 -m pip install -e '.[dev]'
+ruff check .
+mypy sv08maxpanel
+python3 -m unittest discover -s tests -v
+```
+
+These also run for every pull request in GitHub Actions (Python 3.9 and 3.12).
 
 ## Status
 

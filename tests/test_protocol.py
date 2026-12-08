@@ -1,16 +1,16 @@
 import unittest
 
 from sv08maxpanel.panel.protocol import (
+    TERM,
     ComponentEvent,
     PageEvent,
     SliderEvent,
     TextEvent,
     TouchEvent,
     add,
+    page,
     parse_packets,
     text,
-    page,
-    TERM,
 )
 
 
@@ -22,7 +22,7 @@ class EncodingTests(unittest.TestCase):
         self.assertEqual(text("t0", 'a"b\\c'), b't0.txt="a\'b/c"\xff\xff\xff')
 
     def test_add(self):
-        self.assertEqual(add("s0.id", "0", 42), b"add s0.id,0,42\xff\xff\xff")
+        self.assertEqual(add("s0.id", 0, 42), b"add s0.id,0,42\xff\xff\xff")
 
     def test_page(self):
         self.assertEqual(page(10), b"page 10\xff\xff\xff")
