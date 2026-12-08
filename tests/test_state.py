@@ -1,6 +1,10 @@
 import unittest
 
-from sv08maxpanel.moonraker.state import Heater, PrinterState
+from sv08maxpanel.moonraker.state import (
+    Heater,
+    PrinterState,
+    clamp_temperature,
+)
 
 
 class StateTests(unittest.TestCase):
@@ -80,6 +84,18 @@ class StateTests(unittest.TestCase):
         self.assertIsNotNone(state.chamber)
         self.assertEqual(state.chamber.temperature, 31.0)
         self.assertEqual(state.chamber.target, 35.0)
+
+    def test_temperature_clamped_to_config_ranges(self):
+        state = PrinterState()
+        state.apply_config_settings(
+            {
+                "extruder": {"min_temp": 0.0, "max_temp": 310.0},
+                "heater_bed": {"min_temp": 0.0, "max_temp": 110.0},
+            }
+        )
+        self.assertEqual(clamp_temperature(300, state.temp_ranges, "bed"), 110)
+        self.assertEqual(clamp_temperature(350, state.temp_ranges, "extruder"), 310)
+        self.assertEqual(clamp_temperature(-5, state.temp_ranges, "extruder"), 0)
 
     def test_progress_clamped(self):
         state = PrinterState()

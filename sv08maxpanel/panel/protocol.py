@@ -13,7 +13,6 @@ TERM = b"\xff\xff\xff"
 
 # Fixed return-data lengths (including the 3-byte terminator).
 _FIXED_LENGTHS = {
-    0x65: 7,  # page, component, event
     0x66: 5,  # current page
     0x67: 9,  # raw touch X/Y + event
     0x68: 9,  # raw touch X/Y + event (sleep)
@@ -134,6 +133,26 @@ def parse_packets(buffer: bytes) -> Tuple[List[PanelEvent], bytes]:
 
     while data:
         code = data[0]
+
+        # Some TFT firmware sends 0x65 without the event byte:
+        #   65 page widget FF FF FF
+        # Other firmware sends the documented 7-byte form:
+        #   65 page widget event FF FF FF
+        if code == 0x65:
+            if len(data) < 6:
+                break
+            if data[3:6] == TERM:
+                events.append(ComponentEvent(data[1], data[2], True))
+                data = data[6:]
+                continue
+            if len(data) < 7:
+                break
+            if data[4:7] == TERM:
+                events.append(ComponentEvent(data[1], data[2], data[3] == 0x01))
+                data = data[7:]
+                continue
+            data = data[1:]
+            continue
 
         if code in _FIXED_LENGTHS:
             length = _FIXED_LENGTHS[code]

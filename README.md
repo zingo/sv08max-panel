@@ -52,8 +52,12 @@ sudo tools/test-panel.sh
 ```
 
 `tools/test-panel.sh` stops `makerbase-client`, runs the new app, and restarts
-the stock UI when the app exits (including Ctrl+C). Because the new systemd
-service is not enabled, a power cycle still boots the stock UI.
+the stock UI when the app exits (including Ctrl+C). It must run as root for
+`systemctl` and serial access, and its cleanup uses `pkill` as a last-resort
+fail-safe for the test app. A detached watchdog also restores the stock UI if
+the script is killed abruptly. Logs are written to `/tmp/sv08maxpanel.log` and
+to the terminal. Because the new systemd service is not enabled, a power cycle
+still boots the stock UI.
 
 A sample config is in [`sv08maxpanel.toml.example`](sv08maxpanel.toml.example).
 The systemd unit is in [`systemd/sv08maxpanel.service`](systemd/sv08maxpanel.service):
@@ -73,5 +77,7 @@ sudo systemctl start makerbase-client
 
 ## Status
 
-Early scaffold: serial/TJC protocol, raw-touch parser, Moonraker client/state,
-and a compatibility-mode main page. See `PLAN.md` for milestones.
+Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
+client/state, stock main page, temperature keypad with configured ranges, heater
+power display, and safe switching back to the stock UI. 29 unit tests. See
+`PLAN.md` for remaining milestones.

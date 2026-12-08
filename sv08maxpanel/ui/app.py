@@ -7,20 +7,24 @@ import logging
 import time
 from typing import Optional
 
-from ..config import Config
-from ..moonraker.client import MoonrakerClient
-from ..moonraker.state import PrinterState
-from ..pages import (
-    KEYBOARD_BACK,
-    MAIN_CHAMBER,
-    MAIN_EXTRUDE,
-    MAIN_HOT_BED,
+from ..compat.sv08max.objects import KEYPAD_LABEL, KEYPAD_RANGE, KEYPAD_SHOW
+from ..compat.sv08max.pages import (
+    CHAMBER_TIP_YES,
+    KEYPAD_BACK,
+    MAIN_BED_TEMP,
+    MAIN_CHAMBER_TEMP,
     MAIN_LED,
+    MAIN_NOZZLE_TEMP,
     MAIN_WIFI,
-    PAGE_KEYBOARD,
+    PAGE_CHAMBER_TIP,
     PAGE_MAIN,
     PAGE_STARTING,
+    PAGE_TEMP_KEYPAD,
+    describe_component,
 )
+from ..config import Config
+from ..moonraker.client import MoonrakerClient
+from ..moonraker.state import PrinterState, clamp_temperature
 from ..panel.protocol import (
     ComponentEvent,
     SliderEvent,
@@ -34,6 +38,12 @@ from ..screens.main import MainScreen
 
 log = logging.getLogger(__name__)
 
+_TEMP_CONTROLS = {
+    MAIN_NOZZLE_TEMP: ("extruder", "extruder", "Nozzle"),
+    MAIN_BED_TEMP: ("heater_bed", "bed", "Bed"),
+    MAIN_CHAMBER_TEMP: ("chamber_temp", "chamber", "Chamber"),
+}
+
 
 class App:
     def __init__(self, config: Config, state: PrinterState) -> None:
@@ -44,6 +54,7 @@ class App:
         self.moonraker = MoonrakerClient(config.moonraker.websocket, state)
         self.main = MainScreen(self.panel, state, config.ui)
         self._current_page: Optional[int] = None
+        self._tasks: set[asyncio.Task] = set()
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
@@ -57,10 +68,12 @@ class App:
             self._show_page(PAGE_STARTING)
             await self._event_loop()
         finally:
-            for task in tasks:
+            pending = list(self._tasks)
+            for task in tasks + pending:
                 task.cancel()
             self.panel.close()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, *pending, return_exceptions=True)
+            self._tasks.clear()
 
     async def _event_loop(self) -> None:
         while True:
@@ -69,9 +82,23 @@ class App:
 
     def _handle_event(self, event: object) -> None:
         if isinstance(event, ComponentEvent):
+            log.debug(
+                "panel: component %s page=%s widget=%s pressed=%s",
+                describe_component(event.page, event.component),
+                event.page,
+                event.component,
+                event.pressed,
+            )
             if event.pressed:
                 self._handle_component(event)
         elif isinstance(event, SliderEvent):
+            log.debug(
+                "panel: slider %s page=%s widget=%s value=%s",
+                describe_component(event.page, event.component),
+                event.page,
+                event.component,
+                event.value,
+            )
             self._handle_slider(event)
         elif isinstance(event, TextEvent):
             log.debug("panel text: %s", event.text)
@@ -80,18 +107,27 @@ class App:
                 log.debug("panel: ignoring out-of-range touch %s,%s", event.x, event.y)
 
     def _handle_component(self, event: ComponentEvent) -> None:
-        if event.page == PAGE_KEYBOARD and event.component == KEYBOARD_BACK:
+        if event.page == PAGE_TEMP_KEYPAD and event.component == KEYPAD_BACK:
+            self._show_page(PAGE_MAIN)
+            return
+        if event.page == PAGE_CHAMBER_TIP and event.component == CHAMBER_TIP_YES:
             self._show_page(PAGE_MAIN)
             return
         if event.page != PAGE_MAIN:
             return
 
-        if event.component in (MAIN_EXTRUDE, MAIN_HOT_BED, MAIN_CHAMBER):
+        if event.component in _TEMP_CONTROLS:
             target = self._target_for(event.component)
             if target is None:
+                self._show_page(PAGE_CHAMBER_TIP)
                 return
-            self.panel.send(text("show", str(int(round(target)))))
-            self._show_page(PAGE_KEYBOARD)
+            low, high = self._range_for(event.component)
+            name = _TEMP_CONTROLS[event.component][2]
+            self._show_page(PAGE_TEMP_KEYPAD)
+            self.panel.send(text(KEYPAD_SHOW, str(int(round(target)))))
+            self.panel.send(text(KEYPAD_LABEL, f"Set temp: {name} "))
+            self.panel.send(text(KEYPAD_RANGE, f"{low}-{high}"))
+            log.debug("panel: keypad range %s-%s", low, high)
         elif event.component == MAIN_LED:
             log.info("main: LED page is not implemented yet")
         elif event.component == MAIN_WIFI:
@@ -100,30 +136,36 @@ class App:
     def _handle_slider(self, event: SliderEvent) -> None:
         if event.page != PAGE_MAIN:
             return
-        value = max(0, event.value)
-        if event.component == MAIN_EXTRUDE:
-            self._set_target("extruder", value)
-        elif event.component == MAIN_HOT_BED:
-            self._set_target("heater_bed", value)
-        elif event.component == MAIN_CHAMBER:
-            self._set_target("chamber_temp", value)
-        else:
+        control = _TEMP_CONTROLS.get(event.component)
+        if control is None:
             return
+        heater, key, _ = control
+        value = clamp_temperature(max(0, event.value), self.state.temp_ranges, key)
+        if value != event.value:
+            log.debug("panel: clamped %s to %s C", key, value)
+        self._set_target(heater, value)
         self._show_page(PAGE_MAIN)
 
     def _set_target(self, heater: str, value: int) -> None:
-        asyncio.create_task(
+        task = asyncio.create_task(
             self.moonraker.gcode(
                 f"SET_HEATER_TEMPERATURE HEATER={heater} TARGET={value}"
             )
         )
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def _range_for(self, component: int) -> tuple[int, int]:
+        key = _TEMP_CONTROLS[component][1]
+        low, high = self.state.temp_ranges.get(key, (0.0, 300.0))
+        return int(round(low)), int(round(high))
 
     def _target_for(self, component: int) -> Optional[float]:
-        if component == MAIN_EXTRUDE:
+        if component == MAIN_NOZZLE_TEMP:
             return self.state.extruder.target
-        if component == MAIN_HOT_BED:
+        if component == MAIN_BED_TEMP:
             return self.state.bed.target
-        if component == MAIN_CHAMBER and self.state.chamber is not None:
+        if component == MAIN_CHAMBER_TEMP and self.state.chamber is not None:
             return self.state.chamber.target
         return None
 
@@ -131,11 +173,13 @@ class App:
         while True:
             await asyncio.sleep(0.5)
             if self.state.klippy_state == "ready":
-                self._show_page(PAGE_MAIN)
+                if self._current_page in (None, PAGE_STARTING):
+                    self._show_page(PAGE_MAIN)
                 if self._current_page == PAGE_MAIN:
                     self.main.update()
             else:
-                self._show_page(PAGE_STARTING)
+                if self._current_page in (None, PAGE_MAIN, PAGE_STARTING):
+                    self._show_page(PAGE_STARTING)
 
     async def _animation_loop(self) -> None:
         while True:
@@ -147,6 +191,7 @@ class App:
         if self._current_page == page_id:
             return
         if self.panel.send(page(page_id)):
+            log.info("panel: page -> %s", page_id)
             self._current_page = page_id
             if page_id == PAGE_MAIN:
                 self.main.reset()

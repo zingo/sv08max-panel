@@ -85,6 +85,13 @@ class PrinterState:
                 pass
 
 
+def clamp_temperature(
+    value: int, ranges: Dict[str, Tuple[float, float]], key: str
+) -> int:
+    low, high = ranges.get(key, (0.0, 300.0))
+    return max(int(round(low)), min(int(round(high)), int(value)))
+
+
 def _update_heater(current: Heater, data: dict) -> Heater:
     temperature = current.temperature
     target = current.target
