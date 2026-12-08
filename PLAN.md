@@ -1,6 +1,6 @@
 # SV08 Max Panel — Python client for the stock TJC screen
 
-**Status:** planning / scaffold
+**Status:** compatibility mode v1 in progress (main page + temperature keypad)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT
@@ -60,9 +60,9 @@ SV08/Zero stock screens and the M1D's Linux display need a different stack.
   object names are SV08 Max-specific.
 - Keep the **core generic**: TJC protocol, serial transport, Moonraker client,
   state, and UI primitives must not hardcode SV08 Max concepts.
-- Put printer/page mapping in profiles, e.g. `profiles/sv08max.py`, so a later
-  `klipper-tjc-panel` / `tjc-panel` can support other TJC4827X243-based printers
-  (Elegoo/QIDI/etc.) with different page maps and TFT firmware.
+- Put printer/page mapping in `compat/sv08max/` for v1; a later
+  `klipper-tjc-panel` / `tjc-panel` can move these to profiles for other
+  TJC4827X243-based printers (Elegoo/QIDI/etc.).
 - Do not broaden the name to "Sovol panel" — SV08, Zero, and M1D use different
   display architectures.
 
@@ -230,7 +230,6 @@ keeps the entire current UI while we port features.
 
 **Compatibility mode (v1):**
 
-- Use the vendor page IDs from `include/ui.h` (`TJC_PAGE_*`).
 - Drive the existing text/value/picture/visibility objects:
   `.txt`, `.val`, `.picc`, `.pco`, `vis`, `tsw`, etc.
 - Handle component events:

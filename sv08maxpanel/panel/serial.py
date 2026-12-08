@@ -46,13 +46,16 @@ class Panel:
 
             with self._lock:
                 self._ser = ser
+            log.info("panel: opened %s", self.port)
             buffer = b""
             try:
-                ser.write(raw("bkcmd=0"))
+                with self._lock:
+                    ser.write(raw("bkcmd=0"))
                 while not self._stop.is_set():
                     chunk = ser.read(256)
                     if not chunk:
                         continue
+                    log.debug("panel rx: %s", chunk.hex())
                     events, buffer = parse_packets(buffer + chunk)
                     for event in events:
                         if self._loop is not None:

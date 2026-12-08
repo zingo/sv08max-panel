@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from typing import Dict, Tuple
 
+from ..compat.sv08max.objects import (
+    BED_TARGET,
+    BED_TEMP,
+    CHAMBER_TARGET,
+    CHAMBER_TEMP,
+    NOZZLE_TARGET,
+    NOZZLE_TEMP,
+    TEMP_GRAPH,
+)
 from ..config import UiConfig
 from ..moonraker.state import Heater, PrinterState
 from ..panel.protocol import add, color as color_cmd, text
@@ -28,20 +37,23 @@ class MainScreen:
 
     def update(self) -> None:
         state = self.state
-        self._set_heater("extruder_temp", "extru_target", state.extruder)
-        self._set_heater("hot_bed_temp", "bed_target", state.bed)
+        self._set_heater(NOZZLE_TEMP, NOZZLE_TARGET, state.extruder)
+        self._set_heater(BED_TEMP, BED_TARGET, state.bed)
 
         if state.chamber is not None:
             self._set_heater(
-                "chamber_temp", "chamber_target", state.chamber
+                CHAMBER_TEMP, CHAMBER_TARGET, state.chamber
             )
+        else:
+            self._set_text(CHAMBER_TEMP, "X/")
+            self._set_text(CHAMBER_TARGET, "X")
 
-        self.panel.send(add("s0.id", "0", _graph_value(state.extruder.temperature)))
-        self.panel.send(add("s0.id", "1", _graph_value(state.bed.temperature)))
+        self.panel.send(add(TEMP_GRAPH, "0", _graph_value(state.extruder.temperature)))
+        self.panel.send(add(TEMP_GRAPH, "1", _graph_value(state.bed.temperature)))
 
     def animate(self, now: float) -> None:
         self._animate_current(
-            "extruder_temp",
+            NOZZLE_TEMP,
             self.state.extruder,
             "extruder",
             self.ui.pulse_min_nozzle,
@@ -49,7 +61,7 @@ class MainScreen:
             now,
         )
         self._animate_current(
-            "hot_bed_temp",
+            BED_TEMP,
             self.state.bed,
             "bed",
             self.ui.pulse_min_bed,
@@ -58,7 +70,7 @@ class MainScreen:
         )
         if self.state.chamber is not None:
             self._animate_current(
-                "chamber_temp",
+                CHAMBER_TEMP,
                 self.state.chamber,
                 "chamber",
                 self.ui.pulse_min_chamber,

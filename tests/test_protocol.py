@@ -34,6 +34,16 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(events, [ComponentEvent(10, 0, True)])
         self.assertEqual(rest, b"")
 
+    def test_component_release(self):
+        events, rest = parse_packets(b"\x65\x0a\x00\x00" + TERM)
+        self.assertEqual(events, [ComponentEvent(10, 0, False)])
+        self.assertEqual(rest, b"")
+
+    def test_component_without_event_byte(self):
+        events, rest = parse_packets(b"\x65\x0a\x04" + TERM)
+        self.assertEqual(events, [ComponentEvent(10, 4, True)])
+        self.assertEqual(rest, b"")
+
     def test_page(self):
         events, rest = parse_packets(b"\x66\x0a" + TERM)
         self.assertEqual(events, [PageEvent(10)])
@@ -58,6 +68,16 @@ class ParserTests(unittest.TestCase):
     def test_ack_is_ignored(self):
         events, rest = parse_packets(b"\x01" + TERM)
         self.assertEqual(events, [])
+        self.assertEqual(rest, b"")
+
+    def test_partial_component_with_event_byte(self):
+        packet = b"\x65\x0a\x00\x01" + TERM
+        events, rest = parse_packets(packet[:-1])
+        self.assertEqual(events, [])
+        self.assertEqual(rest, packet[:-1])
+
+        events, rest = parse_packets(rest + packet[-1:])
+        self.assertEqual(events, [ComponentEvent(10, 0, True)])
         self.assertEqual(rest, b"")
 
     def test_partial_packet(self):

@@ -16,8 +16,9 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Panel: **TJC4827X243_011C**, 480×272, 16 MB flash, `/dev/ttyS4` @ 115200 8N1
 - Integration: **Moonraker** only. This is a standalone service, not a Klipper
   plugin.
-- Status: **scaffold implemented** — serial/TJC, Moonraker client/state, and a
-  compatibility-mode main page. Hardware testing pending.
+- Status: **compatibility mode implemented** — serial/TJC, Moonraker
+  client/state, main page, temperature keypad, configured ranges and heater
+  power; on-printer tested.
 
 ### Supported hardware / scope
 
@@ -26,7 +27,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   5" Linux RGB/DSI display (Klipper + Mainsail → KlipperScreen/HelixScreen);
   optional 5" HDMI KlipperScreens.
 - Keep the **core generic** (TJC protocol, serial, Moonraker, state, UI
-  primitives) and put printer/page mappings in `profiles/`.
+  primitives) and put printer/page mappings in `compat/sv08max/`.
 - Keep the product/repo name `sv08max-panel` for v1. A future
   `klipper-tjc-panel` / `tjc-panel` can add other TJC4827X243-based printers
   with different page maps/TFTs. Avoid “Sovol panel” as a broad name.
@@ -37,15 +38,17 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   architecture, milestones, security, licensing.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 15 unit tests (protocol parser/encoding, state merge).
+- `tests/` — 29 unit tests (protocol parser/encoding, state merge/ranges,
+  compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
-- No CI yet; no on-printer verification yet.
+- No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
+  `/tmp/sv08maxpanel.log`).
 
 ## Strategy
 
 1. **Compatibility mode first (v1):** Python rewrite that reuses the stock TFT
    pages/objects. No flashing, no canvas.
-   - Page IDs from the vendor `include/ui.h` (`TJC_PAGE_*`).
+   - Vendor page IDs/object names live in `compat/sv08max/`.
    - Component events: `0x65` (page/widget/event), `0x70` (Wi-Fi keyboard),
      `0x71` (slider/numeric set).
    - Update existing objects: `.txt`, `.val`, `.picc`, `.pco`, `vis`, `tsw`.
