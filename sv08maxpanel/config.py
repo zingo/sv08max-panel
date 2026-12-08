@@ -38,6 +38,12 @@ class UiConfig:
     language: str = "en"
     error_auto_dismiss_sec: int = 8
     ignored_errors: List[str] = field(default_factory=list)
+    pulse: bool = True
+    pulse_rate_hz: float = 0.15
+    pulse_amount: float = 0.07
+    pulse_min_nozzle: float = 150.0
+    pulse_min_bed: float = 50.0
+    pulse_min_chamber: float = 40.0
 
 
 @dataclass
@@ -79,5 +85,15 @@ def load_config(path: Optional[str] = None) -> Config:
             ui.get("error_auto_dismiss_sec", config.ui.error_auto_dismiss_sec)
         ),
         ignored_errors=list(ui.get("ignored_errors", [])),
+        pulse=bool(ui.get("pulse", config.ui.pulse)),
+        pulse_rate_hz=float(ui.get("pulse_rate_hz", config.ui.pulse_rate_hz)),
+        pulse_amount=float(ui.get("pulse_amount", config.ui.pulse_amount)),
+        pulse_min_nozzle=float(
+            ui.get("pulse_min_nozzle", config.ui.pulse_min_nozzle)
+        ),
+        pulse_min_bed=float(ui.get("pulse_min_bed", config.ui.pulse_min_bed)),
+        pulse_min_chamber=float(
+            ui.get("pulse_min_chamber", config.ui.pulse_min_chamber)
+        ),
     )
     return config

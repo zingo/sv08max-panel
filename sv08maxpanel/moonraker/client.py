@@ -134,6 +134,27 @@ class MoonrakerClient:
             self.state.apply_status(status)
         log.info("moonraker: subscribed to %d objects", len(objects))
 
+        try:
+            log.info("moonraker: querying temperature ranges")
+            config = await self._request(
+                "printer.objects.query",
+                {"objects": {"configfile": ["settings"]}},
+                timeout=20.0,
+            )
+            settings = (
+                (config.get("result") or {})
+                .get("status", {})
+                .get("configfile", {})
+                .get("settings", {})
+            )
+            if isinstance(settings, dict):
+                self.state.apply_config_settings(settings)
+                log.info(
+                    "moonraker: temp ranges %s", self.state.temp_ranges
+                )
+        except Exception as exc:
+            log.warning("moonraker: config query failed: %s", exc)
+
     async def gcode(self, script: str) -> None:
         try:
             await self._request("printer.gcode.script", {"script": script})

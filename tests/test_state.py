@@ -8,8 +8,16 @@ class StateTests(unittest.TestCase):
         state = PrinterState()
         state.apply_status(
             {
-                "extruder": {"temperature": 210.5, "target": 215.0},
-                "heater_bed": {"temperature": 60.0, "target": 60.0},
+                "extruder": {
+                    "temperature": 210.5,
+                    "target": 215.0,
+                    "power": 0.42,
+                },
+                "heater_bed": {
+                    "temperature": 60.0,
+                    "target": 60.0,
+                    "power": 0.0,
+                },
                 "heater_generic chamber_temp": {
                     "temperature": 35.0,
                     "target": 40.0,
@@ -22,8 +30,8 @@ class StateTests(unittest.TestCase):
                 "display_status": {"progress": 0.25},
             }
         )
-        self.assertEqual(state.extruder, Heater(210.5, 215.0))
-        self.assertEqual(state.bed, Heater(60.0, 60.0))
+        self.assertEqual(state.extruder, Heater(210.5, 215.0, 0.42))
+        self.assertEqual(state.bed, Heater(60.0, 60.0, 0.0))
         self.assertEqual(state.chamber, Heater(35.0, 40.0))
         self.assertEqual(state.klippy_state, "ready")
         self.assertEqual(state.print_state, "printing")
@@ -34,15 +42,32 @@ class StateTests(unittest.TestCase):
         state = PrinterState()
         state.apply_status(
             {
-                "extruder": {"temperature": 200.0, "target": 210.0},
+                "extruder": {
+                    "temperature": 200.0,
+                    "target": 210.0,
+                    "power": 0.5,
+                },
                 "heater_bed": {"temperature": 50.0, "target": 55.0},
             }
         )
         state.apply_status({"extruder": {"temperature": 205.0}})
         self.assertEqual(state.extruder.temperature, 205.0)
         self.assertEqual(state.extruder.target, 210.0)
+        self.assertEqual(state.extruder.power, 0.5)
         self.assertEqual(state.bed.temperature, 50.0)
         self.assertEqual(state.bed.target, 55.0)
+
+    def test_config_ranges(self):
+        state = PrinterState()
+        state.apply_config_settings(
+            {
+                "extruder": {"min_temp": 0.0, "max_temp": 310.0},
+                "heater_bed": {"min_temp": 0.0, "max_temp": 110.0},
+            }
+        )
+        self.assertEqual(state.temp_ranges["extruder"], (0.0, 310.0))
+        self.assertEqual(state.temp_ranges["bed"], (0.0, 110.0))
+        self.assertEqual(state.temp_ranges["chamber"], (0.0, 100.0))
 
     def test_chamber_partial_keeps_target(self):
         state = PrinterState()
