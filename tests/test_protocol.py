@@ -11,6 +11,7 @@ from sv08maxpanel.panel.protocol import (
     page,
     parse_packets,
     text,
+    text_lines,
 )
 
 
@@ -20,6 +21,12 @@ class EncodingTests(unittest.TestCase):
 
     def test_text_escapes(self):
         self.assertEqual(text("t0", 'a"b\\c'), b't0.txt="a\'b/c"\xff\xff\xff')
+
+    def test_text_lines(self):
+        self.assertEqual(
+            text_lines("t1", ["WLAN: 192.168.0.6", "SSID: MrAndersen5G"]),
+            b't1.txt="WLAN: 192.168.0.6\\rSSID: MrAndersen5G"\xff\xff\xff',
+        )
 
     def test_add(self):
         self.assertEqual(add("s0.id", 0, 42), b"add s0.id,0,42\xff\xff\xff")

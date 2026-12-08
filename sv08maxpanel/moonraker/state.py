@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -34,6 +34,10 @@ class PrinterState:
             "chamber": (0.0, 100.0),
         }
     )
+    fans: Dict[str, float] = field(default_factory=dict)
+    fan_objects: List[str] = field(default_factory=list)
+    led_object: Optional[str] = None
+    lights_on: bool = False
 
     def apply_config_settings(self, settings: dict) -> None:
         mapping = {
@@ -66,6 +70,16 @@ class PrinterState:
         if isinstance(chamber, dict):
             self.chamber = _update_heater(self.chamber or Heater(), chamber)
 
+        for name, value in status.items():
+            if not isinstance(value, dict):
+                continue
+            if name == "fan" or name.startswith("fan_generic "):
+                if "speed" in value:
+                    self.fans[name] = _number(value["speed"])
+            if name.startswith("led ") and "color_data" in value:
+                if self.led_object is None or name == self.led_object:
+                    self.lights_on = _led_on(value["color_data"])
+
         webhooks = status.get("webhooks")
         if isinstance(webhooks, dict):
             self.klippy_state = str(webhooks.get("state", self.klippy_state))
@@ -83,6 +97,15 @@ class PrinterState:
                 self.progress = max(0.0, min(100.0, float(display["progress"]) * 100.0))
             except (TypeError, ValueError):
                 pass
+
+
+def _led_on(color_data: object) -> bool:
+    if not isinstance(color_data, list):
+        return False
+    for row in color_data:
+        if isinstance(row, (list, tuple)) and any(_number(value) > 0.0 for value in row):
+            return True
+    return False
 
 
 def clamp_temperature(

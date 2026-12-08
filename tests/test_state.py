@@ -85,6 +85,25 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.chamber.temperature, 31.0)
         self.assertEqual(state.chamber.target, 35.0)
 
+    def test_fans_and_lights(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "fan": {"speed": 0.5},
+                "fan_generic Chamber1": {"speed": 0.25},
+                "fan_generic Chamber2": {"speed": 1.0},
+                "led Printer_Lights": {"color_data": [[0.0, 0.0, 0.0, 1.0]]},
+            }
+        )
+        self.assertEqual(state.fans["fan"], 0.5)
+        self.assertEqual(state.fans["fan_generic Chamber1"], 0.25)
+        self.assertTrue(state.lights_on)
+
+        state.apply_status(
+            {"led Printer_Lights": {"color_data": [[0.0, 0.0, 0.0, 0.0]]}}
+        )
+        self.assertFalse(state.lights_on)
+
     def test_temperature_clamped_to_config_ranges(self):
         state = PrinterState()
         state.apply_config_settings(

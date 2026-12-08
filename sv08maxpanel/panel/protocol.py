@@ -7,7 +7,7 @@ are small fixed-size records; the keyboard string record is variable length.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Tuple, Union
+from typing import Iterable, List, Tuple, Union
 
 TERM = b"\xff\xff\xff"
 
@@ -35,6 +35,11 @@ def page(page_id: int) -> bytes:
 
 def text(obj: str, value: object) -> bytes:
     return _cmd(f'{obj}.txt="{_escape(str(value))}"')
+
+
+def text_lines(obj: str, lines: Iterable[str]) -> bytes:
+    value = "\\r".join(_escape(str(line)) for line in lines)
+    return _cmd(f'{obj}.txt="{value}"')
 
 
 def number(obj: str, value: int) -> bytes:
