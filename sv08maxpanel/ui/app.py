@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Optional
 
 from ..config import Config
@@ -41,7 +42,7 @@ class App:
         self.events: asyncio.Queue = asyncio.Queue()
         self.panel = Panel(config.panel.port, config.panel.baud, self.events)
         self.moonraker = MoonrakerClient(config.moonraker.websocket, state)
-        self.main = MainScreen(self.panel, state)
+        self.main = MainScreen(self.panel, state, config.ui)
         self._current_page: Optional[int] = None
 
     async def run(self) -> None:
@@ -50,6 +51,7 @@ class App:
         tasks = [
             asyncio.create_task(self.moonraker.run()),
             asyncio.create_task(self._refresh_loop()),
+            asyncio.create_task(self._animation_loop()),
         ]
         try:
             self._show_page(PAGE_STARTING)
@@ -135,8 +137,18 @@ class App:
             else:
                 self._show_page(PAGE_STARTING)
 
+    async def _animation_loop(self) -> None:
+        while True:
+            await asyncio.sleep(0.15)
+            if self._current_page == PAGE_MAIN:
+                self.main.animate(time.monotonic())
+
     def _show_page(self, page_id: int) -> None:
         if self._current_page == page_id:
             return
         if self.panel.send(page(page_id)):
             self._current_page = page_id
+            if page_id == PAGE_MAIN:
+                self.main.reset()
+                self.main.update()
+                self.main.animate(time.monotonic())

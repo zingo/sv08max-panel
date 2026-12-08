@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 
 @dataclass
 class Heater:
     temperature: float = 0.0
     target: float = 0.0
+    power: float = 0.0
 
 
 @dataclass
@@ -25,6 +26,32 @@ class PrinterState:
     filename: str = ""
     progress: float = 0.0
     message: str = ""
+
+    temp_ranges: Dict[str, Tuple[float, float]] = field(
+        default_factory=lambda: {
+            "extruder": (0.0, 300.0),
+            "bed": (0.0, 100.0),
+            "chamber": (0.0, 100.0),
+        }
+    )
+
+    def apply_config_settings(self, settings: dict) -> None:
+        mapping = {
+            "extruder": "extruder",
+            "heater_bed": "bed",
+            "heater_generic chamber_temp": "chamber",
+        }
+        for section_name, key in mapping.items():
+            section = settings.get(section_name)
+            if not isinstance(section, dict):
+                continue
+            low, high = self.temp_ranges[key]
+            if "min_temp" in section:
+                low = _number(section["min_temp"])
+            if "max_temp" in section:
+                high = _number(section["max_temp"])
+            if high > low:
+                self.temp_ranges[key] = (low, high)
 
     def apply_status(self, status: dict) -> None:
         extruder = status.get("extruder")
@@ -61,11 +88,14 @@ class PrinterState:
 def _update_heater(current: Heater, data: dict) -> Heater:
     temperature = current.temperature
     target = current.target
+    power = current.power
     if "temperature" in data:
         temperature = _number(data["temperature"])
     if "target" in data:
         target = _number(data["target"])
-    return Heater(temperature, target)
+    if "power" in data:
+        power = _number(data["power"])
+    return Heater(temperature, target, power)
 
 
 def _number(value: object) -> float:
