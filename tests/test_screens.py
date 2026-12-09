@@ -1,0 +1,101 @@
+import unittest
+
+from sv08maxpanel.compat.sv08max.pages import FanWidget, MainWidget, Page
+from sv08maxpanel.config import UiConfig
+from sv08maxpanel.moonraker.state import PrinterState
+from sv08maxpanel.panel.protocol import TERM
+from sv08maxpanel.screens.fan import FanScreen
+from sv08maxpanel.screens.main import MainScreen
+from sv08maxpanel.screens.widgets import TftWriter
+from sv08maxpanel.screens.wifi import WifiScreen
+
+
+class FakePanel:
+    def __init__(self) -> None:
+        self.sent: list[bytes] = []
+
+    def send(self, data: bytes) -> bool:
+        self.sent.append(data)
+        return True
+
+
+class FakeContext:
+    def __init__(self) -> None:
+        self.pages: list[Page] = []
+        self.gcode: list[str] = []
+
+    def show_page(self, page: Page) -> None:
+        self.pages.append(page)
+
+    def run_gcode(self, script: str) -> None:
+        self.gcode.append(script)
+
+
+class ScreenTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.panel = FakePanel()
+        self.ctx = FakeContext()
+
+    def test_main_temperature_keypad(self):
+        state = PrinterState()
+        screen = MainScreen(self.panel, state, UiConfig())
+        self.assertTrue(screen.handle_component(MainWidget.NOZZLE_TEMP, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.TEMP_KEYPAD])
+        self.assertIn(b'show.txt="0"', b"".join(self.panel.sent))
+
+    def test_main_chamber_without_heater_opens_popup(self):
+        screen = MainScreen(self.panel, PrinterState(), UiConfig())
+        self.assertTrue(screen.handle_component(MainWidget.CHAMBER_TEMP, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.CHAMBER_TIP])
+
+    def test_main_navigation_buttons(self):
+        screen = MainScreen(self.panel, PrinterState(), UiConfig())
+        screen.handle_component(MainWidget.LED, self.ctx)
+        screen.handle_component(MainWidget.WIFI, self.ctx)
+        self.assertEqual(self.ctx.pages, [Page.FAN_LED, Page.WIFI])
+
+    def test_main_slider_clamps_bed(self):
+        screen = MainScreen(self.panel, PrinterState(), UiConfig())
+        self.assertTrue(screen.handle_slider(MainWidget.BED_TEMP, 500, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=100"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+
+    def test_fan_slider_and_light(self):
+        state = PrinterState()
+        state.fan_objects = ["fan", "fan_generic Chamber1"]
+        state.fans = {"fan": 0.5, "fan_generic Chamber1": 0.25}
+        state.led_object = "led Printer_Lights"
+        screen = FanScreen(self.panel, state)
+        self.assertTrue(screen.handle_slider(0, 75, self.ctx))
+        self.assertTrue(screen.handle_slider(1, 50, self.ctx))
+        self.assertTrue(screen.handle_component(FanWidget.SWITCH, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            [
+                "M106 S191",
+                "SET_FAN_SPEED FAN=Chamber1 SPEED=0.50",
+                "SET_LED LED=Printer_Lights WHITE=1 SYNC=0 TRANSMIT=1",
+            ],
+        )
+
+    def test_wifi_ok_returns_main(self):
+        screen = WifiScreen(self.panel)
+        self.assertTrue(screen.handle_component(0, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+
+    def test_writer_caches_and_resets(self):
+        writer = TftWriter(self.panel)
+        writer.text("t0", "hello")
+        writer.text("t0", "hello")
+        self.assertEqual(len(self.panel.sent), 1)
+        writer.reset()
+        writer.text("t0", "hello")
+        self.assertEqual(len(self.panel.sent), 2)
+        self.assertTrue(self.panel.sent[0].endswith(TERM))
+
+
+if __name__ == "__main__":
+    unittest.main()

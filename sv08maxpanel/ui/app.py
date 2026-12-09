@@ -1,55 +1,34 @@
-"""Application loop: panel events, Moonraker state, compatibility pages."""
+"""Application loop: panel events, Moonraker state, compatibility screens."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import time
-from typing import Optional
+from typing import Dict, Optional, Union
 
-from ..compat.sv08max.objects import KEYPAD_LABEL, KEYPAD_RANGE, KEYPAD_SHOW
-from ..compat.sv08max.pages import (
-    CHAMBER_TIP_YES,
-    FAN_LED_CLOSE,
-    FAN_LED_SWITCH,
-    KEYPAD_BACK,
-    MAIN_BED_TEMP,
-    MAIN_CHAMBER_TEMP,
-    MAIN_LED,
-    MAIN_NOZZLE_TEMP,
-    MAIN_WIFI,
-    PAGE_CHAMBER_TIP,
-    PAGE_FAN_LED,
-    PAGE_MAIN,
-    PAGE_STARTING,
-    PAGE_TEMP_KEYPAD,
-    PAGE_WIFI,
-    WIFI_OK,
-    describe_component,
-)
+from ..compat.sv08max.pages import Page, describe_component
 from ..config import Config
 from ..moonraker.client import MoonrakerClient
-from ..moonraker.state import PrinterState, clamp_temperature
+from ..moonraker.state import PrinterState
 from ..panel.protocol import (
     ComponentEvent,
     SliderEvent,
     TextEvent,
     TouchEvent,
-    page,
-    text,
+)
+from ..panel.protocol import (
+    page as page_command,
 )
 from ..panel.serial import Panel
+from ..screens.base import Screen
+from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
+from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
 from ..screens.wifi import WifiScreen
 
 log = logging.getLogger(__name__)
-
-_TEMP_CONTROLS = {
-    MAIN_NOZZLE_TEMP: ("extruder", "extruder", "Nozzle"),
-    MAIN_BED_TEMP: ("heater_bed", "bed", "Bed"),
-    MAIN_CHAMBER_TEMP: ("chamber_temp", "chamber", "Chamber"),
-}
 
 
 class App:
@@ -62,7 +41,19 @@ class App:
         self.main = MainScreen(self.panel, state, config.ui)
         self.wifi = WifiScreen(self.panel)
         self.fan = FanScreen(self.panel, state)
-        self._current_page: Optional[int] = None
+        self.keypad = KeypadScreen()
+        self.chamber_tip = ChamberTipScreen()
+        self._screens: Dict[Page, Screen] = {
+            screen.page: screen
+            for screen in (
+                self.main,
+                self.wifi,
+                self.fan,
+                self.keypad,
+                self.chamber_tip,
+            )
+        }
+        self._current_page: Optional[Page] = None
         self._tasks: set[asyncio.Task] = set()
 
     async def run(self) -> None:
@@ -74,7 +65,7 @@ class App:
             asyncio.create_task(self._animation_loop()),
         ]
         try:
-            self._show_page(PAGE_STARTING)
+            self.show_page(Page.STARTING)
             await self._event_loop()
         finally:
             pending = list(self._tasks)
@@ -116,137 +107,78 @@ class App:
                 log.debug("panel: ignoring out-of-range touch %s,%s", event.x, event.y)
 
     def _handle_component(self, event: ComponentEvent) -> None:
-        if event.page == PAGE_TEMP_KEYPAD and event.component == KEYPAD_BACK:
-            self._show_page(PAGE_MAIN)
+        screen = self._screen_for(event.page)
+        if screen is not None and screen.handle_component(event.component, self):
             return
-        if event.page == PAGE_CHAMBER_TIP and event.component == CHAMBER_TIP_YES:
-            self._show_page(PAGE_MAIN)
-            return
-        if event.page == PAGE_WIFI and event.component == WIFI_OK:
-            self._show_page(PAGE_MAIN)
-            return
-        if event.page == PAGE_FAN_LED:
-            if event.component == FAN_LED_CLOSE:
-                self._show_page(PAGE_MAIN)
-            elif event.component == FAN_LED_SWITCH:
-                self._toggle_light()
-            return
-        if event.page != PAGE_MAIN:
-            return
-
-        if event.component in _TEMP_CONTROLS:
-            target = self._target_for(event.component)
-            if target is None:
-                self._show_page(PAGE_CHAMBER_TIP)
-                return
-            low, high = self._range_for(event.component)
-            name = _TEMP_CONTROLS[event.component][2]
-            self._show_page(PAGE_TEMP_KEYPAD)
-            self.panel.send(text(KEYPAD_SHOW, str(int(round(target)))))
-            self.panel.send(text(KEYPAD_LABEL, f"Set temp: {name} "))
-            self.panel.send(text(KEYPAD_RANGE, f"{low}-{high}"))
-            log.debug("panel: keypad range %s-%s", low, high)
-        elif event.component == MAIN_LED:
-            self._show_page(PAGE_FAN_LED)
-            self.fan.reset()
-            self.fan.update()
-        elif event.component == MAIN_WIFI:
-            self._show_page(PAGE_WIFI)
-            self.wifi.reset()
-            self.wifi.update()
-
-    def _handle_slider(self, event: SliderEvent) -> None:
-        if event.page == PAGE_FAN_LED:
-            self._set_fan(event.component, event.value)
-            return
-        if event.page != PAGE_MAIN:
-            return
-        control = _TEMP_CONTROLS.get(event.component)
-        if control is None:
-            return
-        heater, key, _ = control
-        value = clamp_temperature(max(0, event.value), self.state.temp_ranges, key)
-        if value != event.value:
-            log.debug("panel: clamped %s to %s C", key, value)
-        self._set_target(heater, value)
-        self._show_page(PAGE_MAIN)
-
-    def _set_target(self, heater: str, value: int) -> None:
-        self._run_gcode(
-            f"SET_HEATER_TEMPERATURE HEATER={heater} TARGET={value}"
+        log.debug(
+            "panel: unhandled component page=%s widget=%s",
+            event.page,
+            event.component,
         )
 
-    def _set_fan(self, widget: int, value: int) -> None:
-        fan = self.fan.fan_for_widget(widget)
-        if fan is None:
-            log.debug("panel: fan widget %s is unmapped", widget)
+    def _handle_slider(self, event: SliderEvent) -> None:
+        screen = self._screen_for(event.page)
+        if screen is not None and screen.handle_slider(
+            event.component, event.value, self
+        ):
             return
-        percent = max(0, min(100, value))
-        if fan == "fan":
-            self._run_gcode(f"M106 S{int(round(percent * 255.0 / 100.0))}")
-        else:
-            name = fan.removeprefix("fan_generic ")
-            self._run_gcode(
-                f"SET_FAN_SPEED FAN={name} SPEED={percent / 100.0:.2f}"
-            )
+        log.debug(
+            "panel: unhandled slider page=%s widget=%s",
+            event.page,
+            event.component,
+        )
 
-    def _toggle_light(self) -> None:
-        led = self.state.led_object
-        if led is None:
-            log.debug("panel: no LED object available")
+    def _screen_for(self, page_id: int) -> Optional[Screen]:
+        try:
+            return self._screens.get(Page(page_id))
+        except ValueError:
+            return None
+
+    def show_page(self, target: Union[Page, int]) -> None:
+        try:
+            page = Page(target)
+        except ValueError:
+            log.warning("panel: unknown page %s", target)
             return
-        value = 0 if self.state.lights_on else 1
-        name = led.removeprefix("led ")
-        self._run_gcode(f"SET_LED LED={name} WHITE={value} SYNC=0 TRANSMIT=1")
+        if self._current_page == page:
+            return
+        if not self.panel.send(page_command(page.value)):
+            return
+        log.info("panel: page -> %s", page.value)
+        self._current_page = page
+        screen = self._screens.get(page)
+        if screen is None:
+            return
+        screen.reset()
+        screen.update()
+        if page == Page.MAIN:
+            self.main.animate(time.monotonic())
 
-    def _run_gcode(self, script: str) -> None:
+    def run_gcode(self, script: str) -> None:
         task = asyncio.create_task(self.moonraker.gcode(script))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
-
-    def _range_for(self, component: int) -> tuple[int, int]:
-        key = _TEMP_CONTROLS[component][1]
-        low, high = self.state.temp_ranges.get(key, (0.0, 300.0))
-        return int(round(low)), int(round(high))
-
-    def _target_for(self, component: int) -> Optional[float]:
-        if component == MAIN_NOZZLE_TEMP:
-            return self.state.extruder.target
-        if component == MAIN_BED_TEMP:
-            return self.state.bed.target
-        if component == MAIN_CHAMBER_TEMP and self.state.chamber is not None:
-            return self.state.chamber.target
-        return None
 
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
             if self.state.klippy_state == "ready":
-                if self._current_page in (None, PAGE_STARTING):
-                    self._show_page(PAGE_MAIN)
-                if self._current_page == PAGE_MAIN:
-                    self.main.update()
-                elif self._current_page == PAGE_WIFI:
-                    self.wifi.update()
-                elif self._current_page == PAGE_FAN_LED:
-                    self.fan.update()
+                if self._current_page in (None, Page.STARTING):
+                    self.show_page(Page.MAIN)
+                screen = self._current_screen()
+                if screen is not None:
+                    screen.update()
             else:
-                if self._current_page in (None, PAGE_MAIN, PAGE_STARTING):
-                    self._show_page(PAGE_STARTING)
+                if self._current_page in (None, Page.MAIN, Page.STARTING):
+                    self.show_page(Page.STARTING)
 
     async def _animation_loop(self) -> None:
         while True:
             await asyncio.sleep(0.15)
-            if self._current_page == PAGE_MAIN:
+            if self._current_page == Page.MAIN:
                 self.main.animate(time.monotonic())
 
-    def _show_page(self, page_id: int) -> None:
-        if self._current_page == page_id:
-            return
-        if self.panel.send(page(page_id)):
-            log.info("panel: page -> %s", page_id)
-            self._current_page = page_id
-            if page_id == PAGE_MAIN:
-                self.main.reset()
-                self.main.update()
-                self.main.animate(time.monotonic())
+    def _current_screen(self) -> Optional[Screen]:
+        if self._current_page is None:
+            return None
+        return self._screens.get(self._current_page)

@@ -230,6 +230,9 @@ keeps the entire current UI while we port features.
 
 **Compatibility mode (v1):**
 
+- Page/widget IDs are page-scoped enums in `compat/sv08max/pages.py`.
+- Page behaviour lives in `screens/<page>.py`, with shared cached writes in
+  `screens/widgets.py`; `ui/app.py` dispatches and owns navigation.
 - Drive the existing text/value/picture/visibility objects:
   `.txt`, `.val`, `.picc`, `.pco`, `vis`, `tsw`, etc.
 - Handle component events:

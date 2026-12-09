@@ -1,0 +1,41 @@
+"""Shared contracts for compatibility screens."""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from ..compat.sv08max.pages import Page
+
+
+class ScreenContext(Protocol):
+    def show_page(self, page: Page) -> None: ...
+
+    def run_gcode(self, script: str) -> None: ...
+
+
+class Screen(Protocol):
+    page: Page
+
+    def reset(self) -> None: ...
+
+    def update(self) -> None: ...
+
+    def handle_component(self, widget: int, ctx: ScreenContext) -> bool: ...
+
+    def handle_slider(self, widget: int, value: int, ctx: ScreenContext) -> bool: ...
+
+
+class BaseScreen:
+    page: Page
+
+    def reset(self) -> None:
+        pass
+
+    def update(self) -> None:
+        pass
+
+    def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
+        return False
+
+    def handle_slider(self, widget: int, value: int, ctx: ScreenContext) -> bool:
+        return False

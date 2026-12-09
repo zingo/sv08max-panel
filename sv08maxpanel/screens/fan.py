@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Dict
-
 from ..compat.sv08max.objects import (
     FAN_LABEL,
     FAN_LIGHT_ICON,
     FAN_SPEED_BAR,
     FAN_SPEED_VALUE,
 )
+from ..compat.sv08max.pages import FanWidget, Page
 from ..moonraker.state import PrinterState
-from ..panel.protocol import number, picture, raw, text
 from ..panel.serial import Panel
+from .base import ScreenContext
+from .widgets import TftWriter
 
 
 def fan_label(name: str | None) -> str:
@@ -24,17 +24,37 @@ def fan_label(name: str | None) -> str:
 
 
 class FanScreen:
+    page = Page.FAN_LED
+
     def __init__(self, panel: Panel, state: PrinterState) -> None:
-        self.panel = panel
         self.state = state
-        self._last_text: Dict[str, str] = {}
-        self._last_values: Dict[str, int] = {}
-        self._last_light = False
+        self.writer = TftWriter(panel)
 
     def reset(self) -> None:
-        self._last_text.clear()
-        self._last_values.clear()
-        self._last_light = not self.state.lights_on
+        self.writer.reset()
+
+    def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
+        if widget == FanWidget.CLOSE:
+            ctx.show_page(Page.MAIN)
+            return True
+        if widget == FanWidget.SWITCH:
+            self._toggle_light(ctx)
+            return True
+        return False
+
+    def handle_slider(self, widget: int, value: int, ctx: ScreenContext) -> bool:
+        fan = self.fan_for_widget(widget)
+        if fan is None:
+            return True
+        percent = max(0, min(100, value))
+        if fan == "fan":
+            ctx.run_gcode(f"M106 S{int(round(percent * 255.0 / 100.0))}")
+        else:
+            name = fan.removeprefix("fan_generic ")
+            ctx.run_gcode(
+                f"SET_FAN_SPEED FAN={name} SPEED={percent / 100.0:.2f}"
+            )
+        return True
 
     def fan_for_widget(self, widget: int) -> str | None:
         if 0 <= widget < len(self.state.fan_objects):
@@ -44,29 +64,22 @@ class FanScreen:
     def update(self) -> None:
         for index in range(4):
             obj = self.fan_for_widget(index)
-            self._set_text(f"{FAN_LABEL}{index}", fan_label(obj))
+            self.writer.text(f"{FAN_LABEL}{index}", fan_label(obj))
             speed = self.state.fans.get(obj, 0.0) if obj else 0.0
             value = int(round(max(0.0, min(1.0, speed)) * 100))
-            self._set_value(f"{FAN_SPEED_BAR}{index}", value)
-            self._set_value(f"{FAN_SPEED_VALUE}{index}", value)
+            self.writer.value(f"{FAN_SPEED_BAR}{index}", value)
+            self.writer.value(f"{FAN_SPEED_VALUE}{index}", value)
         self._set_light(self.state.lights_on)
 
-    def _set_text(self, obj: str, value: str) -> None:
-        if self._last_text.get(obj) == value:
+    def _toggle_light(self, ctx: ScreenContext) -> None:
+        led = self.state.led_object
+        if led is None:
             return
-        if self.panel.send(text(obj, value)):
-            self._last_text[obj] = value
-
-    def _set_value(self, obj: str, value: int) -> None:
-        if self._last_values.get(obj) == value:
-            return
-        if self.panel.send(number(obj, value)):
-            self._last_values[obj] = value
+        value = 0 if self.state.lights_on else 1
+        name = led.removeprefix("led ")
+        ctx.run_gcode(f"SET_LED LED={name} WHITE={value} SYNC=0 TRANSMIT=1")
 
     def _set_light(self, on: bool) -> None:
-        if self._last_light == on:
-            return
         picc, picc2 = (95, 98) if on else (98, 95)
-        self.panel.send(picture(FAN_LIGHT_ICON, picc))
-        self.panel.send(raw(f"{FAN_LIGHT_ICON}.picc2={picc2}"))
-        self._last_light = on
+        self.writer.picture(FAN_LIGHT_ICON, picc)
+        self.writer.picture2(FAN_LIGHT_ICON, picc2)

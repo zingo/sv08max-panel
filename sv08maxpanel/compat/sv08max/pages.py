@@ -1,48 +1,71 @@
 # SPDX-License-Identifier: MIT
-"""SV08 Max stock-TFT page and widget IDs.
+"""SV08 Max stock-TFT pages and the widgets used on each page.
 
-These numbers are the vendor TFT interface, not our UI names. Keep them here;
-canvas/custom screens must not depend on them.
+Widget IDs are page-local. Keep them namespaced by page so new screens do not
+collide as the compatibility layer grows.
 """
 
-PAGE_STARTING = 1
-PAGE_WIFI = 8
-PAGE_MAIN = 10
-PAGE_TEMP_KEYPAD = 41
-PAGE_FAN_LED = 67
-# Legacy 2-row page; page 67 handles 0-4 fans with blank slots.
-PAGE_FAN_LED_NO_CHAMBER = 77
-PAGE_CHAMBER_TIP = 90
+from __future__ import annotations
 
-MAIN_NOZZLE_TEMP = 0
-MAIN_BED_TEMP = 1
-MAIN_LED = 2
-MAIN_WIFI = 3
-MAIN_CHAMBER_TEMP = 4
+from enum import IntEnum
 
-KEYPAD_BACK = 0
-CHAMBER_TIP_YES = 0
-WIFI_OK = 0
-FAN_LED_CLOSE = 0
-FAN_LED_SWITCH = 1
 
-_COMPONENT_NAMES = {
-    (PAGE_MAIN, MAIN_NOZZLE_TEMP): "main/nozzle_temp",
-    (PAGE_MAIN, MAIN_BED_TEMP): "main/bed_temp",
-    (PAGE_MAIN, MAIN_LED): "main/led",
-    (PAGE_MAIN, MAIN_WIFI): "main/wifi",
-    (PAGE_MAIN, MAIN_CHAMBER_TEMP): "main/chamber_temp",
-    (PAGE_TEMP_KEYPAD, KEYPAD_BACK): "keypad/back",
-    (PAGE_WIFI, WIFI_OK): "wifi/ok",
-    (PAGE_FAN_LED, FAN_LED_CLOSE): "fan_led/close",
-    (PAGE_FAN_LED, FAN_LED_SWITCH): "fan_led/switch",
-    (PAGE_FAN_LED_NO_CHAMBER, FAN_LED_CLOSE): "fan_led_no_chamber/close",
-    (PAGE_FAN_LED_NO_CHAMBER, FAN_LED_SWITCH): "fan_led_no_chamber/switch",
-    (PAGE_CHAMBER_TIP, CHAMBER_TIP_YES): "chamber_tip/yes",
+class Page(IntEnum):
+    STARTING = 1
+    WIFI = 8
+    MAIN = 10
+    TEMP_KEYPAD = 41
+    FAN_LED = 67
+    # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
+    FAN_LED_NO_CHAMBER = 77
+    CHAMBER_TIP = 90
+
+
+class MainWidget(IntEnum):
+    NOZZLE_TEMP = 0
+    BED_TEMP = 1
+    LED = 2
+    WIFI = 3
+    CHAMBER_TEMP = 4
+
+
+class WifiWidget(IntEnum):
+    OK = 0
+
+
+class KeypadWidget(IntEnum):
+    BACK = 0
+
+
+class FanWidget(IntEnum):
+    CLOSE = 0
+    SWITCH = 1
+
+
+class ChamberTipWidget(IntEnum):
+    YES = 0
+
+
+_WIDGETS = {
+    Page.MAIN: MainWidget,
+    Page.WIFI: WifiWidget,
+    Page.TEMP_KEYPAD: KeypadWidget,
+    Page.FAN_LED: FanWidget,
+    Page.FAN_LED_NO_CHAMBER: FanWidget,
+    Page.CHAMBER_TIP: ChamberTipWidget,
 }
 
 
 def describe_component(page_id: int, component: int) -> str:
-    return _COMPONENT_NAMES.get(
-        (page_id, component), f"page {page_id} widget {component}"
-    )
+    try:
+        page = Page(page_id)
+    except ValueError:
+        return f"page {page_id} widget {component}"
+    widget_type = _WIDGETS.get(page)
+    if widget_type is None:
+        return f"{page.name.lower()}/{component}"
+    try:
+        widget = widget_type(component)
+    except ValueError:
+        return f"{page.name.lower()}/{component}"
+    return f"{page.name.lower()}/{widget.name.lower()}"
