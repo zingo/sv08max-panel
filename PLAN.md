@@ -16,8 +16,13 @@
 
 ### Goals
 
+- Deliver a **nicer, live screen** than the stock client, not just parity.
 - Replace the stock vendor `makerbase-client` with a maintainable, shareable
   Python client for the stock 4.3" TJC panel.
+- Work on **latest mainline Klipper + Moonraker** and on the **stock Sovol
+  Klipper + Moonraker**, both **with and without**
+  `Demon_Klipper_Essentials_Unified` macros. Demon macros must remain optional,
+  never a hard dependency.
 - Keep the **existing feature set** as far as practical: temperatures, print
   control, files, filament, movement, fans/LED, calibration, Wi-Fi, updates,
   timelapse, diagnostics, etc.
@@ -28,6 +33,18 @@
 - Provide a clear, secure, well-tested integration with Moonraker.
 - Be easy to distribute: Python + `requirements.txt` + `install.sh`; no
   compilation needed on the printer.
+
+### Compatibility targets
+
+| Stack | Target |
+|---|---|
+| Latest mainline Klipper + Moonraker | Primary |
+| Stock Sovol Klipper + Moonraker | Primary |
+| Above with `Demon_Klipper_Essentials_Unified` macros | Supported |
+| Above without Demon macros | Supported |
+
+Prefer standard Klipper/Moonraker objects and feature-detect optional macros or
+objects. A printer with no Demon macros must not lose core screen functionality.
 
 ### Non-goals for v1
 

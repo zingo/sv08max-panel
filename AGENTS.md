@@ -16,6 +16,12 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Panel: **TJC4827X243_011C**, 480×272, 16 MB flash, `/dev/ttyS4` @ 115200 8N1
 - Integration: **Moonraker** only. This is a standalone service, not a Klipper
   plugin.
+- Compatibility goal: a nice, responsive stock-panel experience on:
+  - latest mainline Klipper + Moonraker;
+  - the stock Sovol Klipper + Moonraker;
+  - either stack **with or without** `Demon_Klipper_Essentials_Unified` macros.
+- Treat Demon macros as optional: never require them. Prefer standard
+  Klipper/Moonraker objects and feature-detect optional extras.
 - Status: **compatibility mode implemented** — serial/TJC, Moonraker
   client/state, main page, temperature keypad, configured ranges, heater power,
   Wi-Fi/IP popup, and fan/LED page; on-printer tested.
