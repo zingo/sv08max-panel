@@ -48,11 +48,21 @@ source ~/.venvs/nxwright/bin/activate
 pip install "nxwright @ git+https://github.com/nixiewright/nxwright.git"
 ```
 
-Render a page as a self-contained HTML map, including the page background:
+Render one page as a self-contained HTML map, including the page background:
 
 ```bash
 python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
 ```
+
+Render every page, with a Prev/Index/Next bar and an index page:
+
+```bash
+python3 tools/tft-page-html.py "/path/to/SV08 MAX screen firmware klipper-1.0.8.tft" \
+  --all -o ~/Projects/3dprint/SV08_Max/tft-pages
+```
+
+That writes `source/`, `html/`, and `listings/` under the output folder. Keep
+the output outside the repository; it contains vendor-derived assets.
 
 The script decompiles into a temporary folder, reads the page TOML, builds an
 object map, and calls `tools/render-page.py --background ...`. Add

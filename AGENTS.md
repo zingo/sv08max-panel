@@ -113,6 +113,7 @@ mypy sv08maxpanel
 
 # optional: render a page from a local vendor TFT (requires nxwright; never commit the TFT)
 python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
+python3 tools/tft-page-html.py /path/to/printer.tft --all -o ../tft-pages
 
 # probe a stock page for object names/attributes, then restore stock
 sudo tools/probe-page.sh 10
