@@ -42,6 +42,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 
 - `PLAN.md` — full spec: panel facts, feature inventory, Moonraker mapping,
   architecture, milestones, security, licensing.
+- `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
 - `tests/` — 39 unit tests (protocol parser/encoding, state merge/ranges,
@@ -109,6 +110,20 @@ sudo tools/test-panel.sh
 # static checks (from repo root; install once with pip install -e '.[dev]')
 ruff check .
 mypy sv08maxpanel
+
+# optional: render a page from a local vendor TFT (requires nxwright; never commit the TFT)
+python3 tools/tft-page-html.py /path/to/printer.tft 10 -o page10.html
+
+# probe a stock page for object names/attributes, then restore stock
+sudo tools/probe-page.sh 10
+sudo tools/probe-page.sh 67 --prefix t --prefix b --max-index 10
+# ONLY on a safe page: fake-click component IDs and capture 0x65 responses
+sudo tools/probe-page.sh 10 --click-scan 0-250
+
+# render a probed page on your PC
+tools/probe-page.sh 10 > /tmp/page10.json
+python3 tools/render-page.py /tmp/page10.json -o page10.html
+python3 tools/render-page.py /tmp/page10.json --ascii
 
 # syntax check
 python3 -m compileall -q sv08maxpanel tests
