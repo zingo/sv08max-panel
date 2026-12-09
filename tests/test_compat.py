@@ -1,12 +1,10 @@
 import unittest
 
 from sv08maxpanel.compat.sv08max.pages import (
-    CHAMBER_TIP_YES,
-    FAN_LED_SWITCH,
-    MAIN_NOZZLE_TEMP,
-    PAGE_CHAMBER_TIP,
-    PAGE_FAN_LED,
-    PAGE_MAIN,
+    ChamberTipWidget,
+    FanWidget,
+    MainWidget,
+    Page,
     describe_component,
 )
 from sv08maxpanel.screens.fan import fan_label
@@ -15,14 +13,15 @@ from sv08maxpanel.screens.fan import fan_label
 class CompatTests(unittest.TestCase):
     def test_known_component_name(self):
         self.assertEqual(
-            describe_component(PAGE_MAIN, MAIN_NOZZLE_TEMP), "main/nozzle_temp"
+            describe_component(Page.MAIN, MainWidget.NOZZLE_TEMP),
+            "main/nozzle_temp",
         )
         self.assertEqual(
-            describe_component(PAGE_CHAMBER_TIP, CHAMBER_TIP_YES),
+            describe_component(Page.CHAMBER_TIP, ChamberTipWidget.YES),
             "chamber_tip/yes",
         )
         self.assertEqual(
-            describe_component(PAGE_FAN_LED, FAN_LED_SWITCH),
+            describe_component(Page.FAN_LED, FanWidget.SWITCH),
             "fan_led/switch",
         )
 

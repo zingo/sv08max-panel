@@ -3,23 +3,31 @@
 from __future__ import annotations
 
 import time
-from typing import Dict
 
 from ..compat.sv08max.objects import WIFI_ETH, WIFI_WLAN
-from ..panel.protocol import text, text_lines
+from ..compat.sv08max.pages import Page, WifiWidget
 from ..panel.serial import Panel
 from ..system_info import ethernet_link, interface_ipv4, wifi_signal, wifi_ssid
+from .base import BaseScreen, ScreenContext
+from .widgets import TftWriter
 
 
-class WifiScreen:
+class WifiScreen(BaseScreen):
+    page = Page.WIFI
+
     def __init__(self, panel: Panel) -> None:
-        self.panel = panel
-        self._last: Dict[str, str] = {}
+        self.writer = TftWriter(panel)
         self._last_update = 0.0
 
     def reset(self) -> None:
-        self._last.clear()
+        self.writer.reset()
         self._last_update = 0.0
+
+    def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
+        if widget == WifiWidget.OK:
+            ctx.show_page(Page.MAIN)
+            return True
+        return False
 
     def update(self) -> None:
         now = time.monotonic()
@@ -45,20 +53,7 @@ class WifiScreen:
 
         width = max(len(line) for line in eth_lines + wlan_lines)
         if eth_lines:
-            self._set_lines(WIFI_ETH, [line.ljust(width) for line in eth_lines])
+            self.writer.lines(WIFI_ETH, [line.ljust(width) for line in eth_lines])
         else:
-            self._set_text(WIFI_ETH, "")
-        self._set_lines(WIFI_WLAN, [line.ljust(width) for line in wlan_lines])
-
-    def _set_text(self, obj: str, value: str) -> None:
-        if self._last.get(obj) == value:
-            return
-        if self.panel.send(text(obj, value)):
-            self._last[obj] = value
-
-    def _set_lines(self, obj: str, lines: list[str]) -> None:
-        value = "\n".join(lines)
-        if self._last.get(obj) == value:
-            return
-        if self.panel.send(text_lines(obj, lines)):
-            self._last[obj] = value
+            self.writer.text(WIFI_ETH, "")
+        self.writer.lines(WIFI_WLAN, [line.ljust(width) for line in wlan_lines])

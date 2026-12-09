@@ -127,5 +127,5 @@ These also run for every pull request in GitHub Actions (Python 3.9 and 3.12).
 Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
-stock UI. 32 unit tests. See
+stock UI. 39 unit tests. See
 `PLAN.md` for remaining milestones.
