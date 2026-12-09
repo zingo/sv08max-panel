@@ -9,3 +9,12 @@ dist/
 *.egg-info/
 sv08maxpanel.toml
 *.log
+
+# Local vendor TFT assets and generated page maps (never commit these)
+*.tft
+*.hmi
+*.zi
+tft-src/
+decompiled/
+page*.html
+page*.json
