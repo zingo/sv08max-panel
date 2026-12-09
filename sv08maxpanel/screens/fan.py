@@ -35,7 +35,7 @@ class FanScreen:
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == FanWidget.CLOSE:
-            ctx.show_page(Page.MAIN)
+            ctx.return_page()
             return True
         if widget == FanWidget.SWITCH:
             self._toggle_light(ctx)

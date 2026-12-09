@@ -14,6 +14,8 @@ class Page(IntEnum):
     STARTING = 1
     WIFI = 8
     MAIN = 10
+    PRINTING = 21
+    IF_STOP = 32
     TEMP_KEYPAD = 41
     FAN_LED = 67
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.

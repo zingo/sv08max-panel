@@ -26,6 +26,13 @@ class PrinterState:
     filename: str = ""
     progress: float = 0.0
     message: str = ""
+    print_duration: float = 0.0
+    print_speed: float = 0.0
+    print_speed_factor: float = 1.0
+    total_duration: float = 0.0
+    filament_used: float = 0.0
+    is_paused: bool = False
+    idle_state: str = ""
 
     temp_ranges: Dict[str, Tuple[float, float]] = field(
         default_factory=lambda: {
@@ -38,6 +45,10 @@ class PrinterState:
     fan_objects: List[str] = field(default_factory=list)
     led_object: Optional[str] = None
     lights_on: bool = False
+
+    @property
+    def remaining_time(self) -> float:
+        return max(0.0, self.total_duration - self.print_duration)
 
     def apply_config_settings(self, settings: dict) -> None:
         mapping = {
@@ -85,11 +96,32 @@ class PrinterState:
             self.klippy_state = str(webhooks.get("state", self.klippy_state))
             self.state_message = str(webhooks.get("state_message", ""))
 
+        gcode_move = status.get("gcode_move")
+        if isinstance(gcode_move, dict):
+            if "speed" in gcode_move:
+                self.print_speed = _number(gcode_move["speed"])
+            if "speed_factor" in gcode_move:
+                self.print_speed_factor = _number(gcode_move["speed_factor"])
+
         print_stats = status.get("print_stats")
         if isinstance(print_stats, dict):
             self.print_state = str(print_stats.get("state", self.print_state))
             self.filename = str(print_stats.get("filename", self.filename))
             self.message = str(print_stats.get("message", self.message))
+            if "print_duration" in print_stats:
+                self.print_duration = _number(print_stats["print_duration"])
+            if "total_duration" in print_stats:
+                self.total_duration = _number(print_stats["total_duration"])
+            if "filament_used" in print_stats:
+                self.filament_used = _number(print_stats["filament_used"])
+
+        pause = status.get("pause_resume")
+        if isinstance(pause, dict):
+            self.is_paused = bool(pause.get("is_paused", self.is_paused))
+
+        idle = status.get("idle_timeout")
+        if isinstance(idle, dict):
+            self.idle_state = str(idle.get("state", self.idle_state))
 
         display = status.get("display_status")
         if isinstance(display, dict) and "progress" in display:

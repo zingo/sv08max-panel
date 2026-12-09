@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
+from typing import Dict, Tuple
 
 from ..compat.sv08max.objects import (
     BED_TARGET,
     BED_TEMP,
     CHAMBER_TARGET,
     CHAMBER_TEMP,
-    KEYPAD_LABEL,
-    KEYPAD_RANGE,
-    KEYPAD_SHOW,
     NOZZLE_TARGET,
     NOZZLE_TEMP,
     TEMP_GRAPH,
@@ -24,6 +21,7 @@ from ..panel.protocol import add
 from ..panel.serial import Panel
 from ..theme import heat_color, pulse_color, target_color
 from .base import ScreenContext
+from .keypad import open_temperature_keypad
 from .widgets import TftWriter
 
 
@@ -58,15 +56,14 @@ class MainScreen:
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         control = _TEMP_CONTROLS.get(widget)
         if control is not None:
-            target = self._target_for(widget)
-            if target is None:
-                ctx.show_page(Page.CHAMBER_TIP)
-                return True
-            low, high = self._range_for(widget)
-            ctx.show_page(Page.TEMP_KEYPAD)
-            self.writer.text(KEYPAD_SHOW, str(int(round(target))))
-            self.writer.text(KEYPAD_LABEL, f"Set temp: {control.label} ")
-            self.writer.text(KEYPAD_RANGE, f"{low}-{high}")
+            open_temperature_keypad(
+                self.panel,
+                self.state,
+                ctx,
+                control.heater,
+                control.range_key,
+                control.label,
+            )
             return True
         if widget == MainWidget.LED:
             ctx.show_page(Page.FAN_LED)
@@ -80,7 +77,9 @@ class MainScreen:
         control = _TEMP_CONTROLS.get(widget)
         if control is None:
             return False
-        value = clamp_temperature(max(0, value), self.state.temp_ranges, control.range_key)
+        value = clamp_temperature(
+            max(0, value), self.state.temp_ranges, control.range_key
+        )
         ctx.run_gcode(
             f"SET_HEATER_TEMPERATURE HEATER={control.heater} TARGET={value}"
         )
@@ -166,23 +165,6 @@ class MainScreen:
         self.writer.color(
             target_obj, target_color(heater.temperature, heater.target)
         )
-
-    def _range_for(self, widget: int) -> Tuple[int, int]:
-        key = _TEMP_CONTROLS[widget].range_key
-        low, high = self.state.temp_ranges.get(key, (0.0, 300.0))
-        return int(round(low)), int(round(high))
-
-    def _target_for(self, widget: int) -> Optional[float]:
-        if widget == MainWidget.CHAMBER_TEMP and self.state.chamber is None:
-            return None
-        heater = _TEMP_CONTROLS[widget].heater
-        if heater == "extruder":
-            return self.state.extruder.target
-        if heater == "heater_bed":
-            return self.state.bed.target
-        if self.state.chamber is not None:
-            return self.state.chamber.target
-        return None
 
 
 def _round(value: float) -> int:

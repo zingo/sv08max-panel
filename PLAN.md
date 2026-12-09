@@ -688,6 +688,7 @@ timelapse = true
 ### M3 — files / preview / job queue via stock pages (P1)
 - Port `TJC_PAGE_FILE_LIST`, `TJC_PAGE_PREVIEW`, timelapse list.
 - Metadata + thumbnails.
+- Use page-21 `exp0` (`ram/160.jpg`) for the print-file thumbnail first.
 - Start print, delete/rename/move/copy.
 - Job queue/history (optional).
 
@@ -713,6 +714,15 @@ timelapse = true
 - i18n, graphs, custom dashboards.
 - `install.sh`, venv setup, `.deb` later.
 - README, screenshots, troubleshooting, release.
+
+### Saved backlog / later
+
+- `exp0` on page 21 is an external-picture placeholder. First use it for the
+  stock print-file thumbnail (`.thumbs`/metadata), then optionally a camera
+  snapshot every 30 s.
+- Both need the TJC file-upload path: `twfile`, framed binary data, CRC, and
+  ACK handling. Camera snapshots are available locally from crowsnest
+  (`http://localhost:8080/?action=snapshot`).
 
 ---
 

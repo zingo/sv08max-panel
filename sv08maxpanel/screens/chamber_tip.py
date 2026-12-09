@@ -11,6 +11,6 @@ class ChamberTipScreen(BaseScreen):
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == ChamberTipWidget.YES:
-            ctx.show_page(Page.MAIN)
+            ctx.return_page()
             return True
         return False

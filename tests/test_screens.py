@@ -6,6 +6,8 @@ from sv08maxpanel.moonraker.state import PrinterState
 from sv08maxpanel.panel.protocol import TERM
 from sv08maxpanel.screens.fan import FanScreen
 from sv08maxpanel.screens.main import MainScreen
+from sv08maxpanel.screens.printing import PrintingScreen
+from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
 from sv08maxpanel.screens.widgets import TftWriter
 from sv08maxpanel.screens.wifi import WifiScreen
 
@@ -23,9 +25,13 @@ class FakeContext:
     def __init__(self) -> None:
         self.pages: list[Page] = []
         self.gcode: list[str] = []
+        self.return_target = Page.MAIN
 
     def show_page(self, page: Page) -> None:
         self.pages.append(page)
+
+    def return_page(self) -> None:
+        self.pages.append(self.return_target)
 
     def run_gcode(self, script: str) -> None:
         self.gcode.append(script)
@@ -80,6 +86,63 @@ class ScreenTests(unittest.TestCase):
                 "SET_LED LED=Printer_Lights WHITE=1 SYNC=0 TRANSMIT=1",
             ],
         )
+
+    def test_printing_dashboard(self):
+        state = PrinterState()
+        state.filename = "part.gcode"
+        state.print_duration = 60.0
+        state.total_duration = 120.0
+        state.progress = 50.0
+        state.print_speed = 600.0
+        state.print_speed_factor = 1.0
+        state.extruder.temperature = 210.0
+        state.extruder.target = 215.0
+        screen = PrintingScreen(self.panel, state)
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b't0.txt="part.gcode"', sent)
+        self.assertIn(b't2.txt="1m/2m"', sent)
+        self.assertIn(b't4.txt="10mm/s"', sent)
+        self.assertIn(b't6.txt="50%"', sent)
+        self.assertIn(b"j0.val=50", sent)
+        self.assertIn(b'text14.txt="210/"', sent)
+        self.assertIn(b'text15.txt="215"', sent)
+        self.assertIn(b'extruder_temp.txt="210/"', sent)
+        self.assertIn(b'extru_target.txt="215"', sent)
+
+    def test_printing_pause_stop(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        screen = PrintingScreen(self.panel, state)
+        self.assertTrue(screen.handle_component(3, self.ctx))
+        self.assertEqual(self.ctx.gcode, ["PAUSE"])
+        state.print_state = "paused"
+        screen.handle_component(3, self.ctx)
+        self.assertEqual(self.ctx.gcode, ["PAUSE", "RESUME"])
+        screen.handle_component(4, self.ctx)
+        self.assertEqual(self.ctx.pages, [Page.IF_STOP])
+
+    def test_stop_confirmation(self):
+        screen = StopConfirmScreen()
+        self.assertTrue(screen.handle_component(0, self.ctx))
+        self.assertEqual(self.ctx.gcode, ["CANCEL_PRINT"])
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+        self.assertTrue(screen.handle_component(1, self.ctx))
+
+    def test_printing_fan_hotspot(self):
+        screen = PrintingScreen(self.panel, PrinterState())
+        self.assertTrue(screen.handle_component(2, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.FAN_LED])
+
+    def test_printing_temperature_slider(self):
+        state = PrinterState()
+        screen = PrintingScreen(self.panel, state)
+        self.assertTrue(screen.handle_slider(0, 250, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
 
     def test_wifi_ok_returns_main(self):
         screen = WifiScreen(self.panel)
