@@ -2,13 +2,46 @@
 
 [![CI](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/zingo/sv08max-panel/actions/workflows/ci.yml)
 
-A shareable **Python client for the stock Sovol SV08 Max 4.3" TJC panel**
-(`TJC4827X243_011C`), driven through **Moonraker**. It is a standalone service,
-not a Klipper plugin.
+A maintainable, open-source **Python client for the stock Sovol SV08 Max 4.3"
+TJC panel** (`TJC4827X243_011C`), driven through **Moonraker**. It keeps the
+stock screen usable, needs no TFT flashing, and replaces static or stuck stock
+behaviour with live, config-aware controls. It is a standalone service, not a
+Klipper plugin.
+
+The goal is a **nicer, live screen** on both **latest mainline Klipper** and the
+**stock Sovol Klipper**, with or without `Demon_Klipper_Essentials_Unified`
+macros. Demon macros are supported but never required.
 
 - Full spec and roadmap: [`PLAN.md`](PLAN.md)
 - Agent guidance: [`AGENTS.md`](AGENTS.md)
 - License: MIT
+
+## What you get
+
+**Main / idle page**
+
+- Temperature keypad tailored per heater: **Nozzle**, **Bed**, and **Chamber**.
+- Temperature ranges come from **Klipper config**, and entered values are clamped.
+- Heater **power percentage** plus subtle heat/pulse colours.
+- Missing chamber heater shows a clear `X/` `X` instead of misleading `0/0`.
+
+**Fan and LED page**
+
+- The stock fan/light page could get stuck and show static values; this version
+  stays navigable and refreshes live from Moonraker.
+- Automatic fan discovery: `fan` and every `fan_generic *` are found and labelled.
+- Fan sliders control the actual discovered fans.
+- LED toggle drives the first available real `led *` object, e.g. `Printer_Lights`.
+
+**Network info**
+
+- The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,
+  and **SSID** — not just a static address.
+
+**Safe to try**
+
+- Reuses the stock TFT and service, with a one-command test mode that restores the
+  stock UI on exit (even on Ctrl+C or an abrupt kill).
 
 ## Supported hardware
 
