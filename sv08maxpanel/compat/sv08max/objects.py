@@ -13,3 +13,12 @@ TEMP_GRAPH = "s0.id"
 KEYPAD_SHOW = "show"
 KEYPAD_RANGE = "t1"
 KEYPAD_LABEL = "t0"
+
+# Page 8 layout: t1 is the upper ETH text, t0 is the lower WLAN text.
+WIFI_ETH = "t1"
+WIFI_WLAN = "t0"
+
+FAN_LIGHT_ICON = "b1"
+FAN_SPEED_BAR = "h"
+FAN_SPEED_VALUE = "n"
+FAN_LABEL = "t"

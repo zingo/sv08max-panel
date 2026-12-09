@@ -124,7 +124,23 @@ class MoonrakerClient:
         log.info("moonraker: listing objects")
         listed = await self._request("printer.objects.list")
         available = set((listed.get("result") or {}).get("objects") or [])
+        fan_objects = []
+        if "fan" in available:
+            fan_objects.append("fan")
+        fan_objects.extend(sorted(name for name in available if name.startswith("fan_generic ")))
+        leds = sorted(name for name in available if name.startswith("led "))
+        self.state.fan_objects = fan_objects[:4]
+        self.state.led_object = leds[0] if leds else None
+        log.info(
+            "moonraker: fans %s, led %s",
+            self.state.fan_objects,
+            self.state.led_object,
+        )
+
         objects = {name: None for name in DESIRED_OBJECTS if name in available}
+        objects.update({name: None for name in self.state.fan_objects})
+        if self.state.led_object is not None:
+            objects[self.state.led_object] = None
         log.info("moonraker: subscribing to %d objects: %s", len(objects), sorted(objects))
         response = await self._request(
             "printer.objects.subscribe", {"objects": objects}

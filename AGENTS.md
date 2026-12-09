@@ -17,8 +17,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Integration: **Moonraker** only. This is a standalone service, not a Klipper
   plugin.
 - Status: **compatibility mode implemented** — serial/TJC, Moonraker
-  client/state, main page, temperature keypad, configured ranges and heater
-  power; on-printer tested.
+  client/state, main page, temperature keypad, configured ranges, heater power,
+  Wi-Fi/IP popup, and fan/LED page; on-printer tested.
 
 ### Supported hardware / scope
 
@@ -38,7 +38,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   architecture, milestones, security, licensing.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 29 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 32 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
