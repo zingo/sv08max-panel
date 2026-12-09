@@ -21,6 +21,8 @@ DESIRED_OBJECTS = [
     "gcode_move",
     "toolhead",
     "print_stats",
+    "pause_resume",
+    "idle_timeout",
     "display_status",
     "webhooks",
 ]

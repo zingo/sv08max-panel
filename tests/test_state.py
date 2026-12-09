@@ -85,6 +85,29 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.chamber.temperature, 31.0)
         self.assertEqual(state.chamber.target, 35.0)
 
+    def test_print_timing_and_pause(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "print_stats": {
+                    "state": "printing",
+                    "print_duration": 40.0,
+                    "total_duration": 100.0,
+                    "filament_used": 1500.0,
+                },
+                "gcode_move": {"speed": 120.0},
+                "pause_resume": {"is_paused": True},
+                "idle_timeout": {"state": "Printing"},
+            }
+        )
+        self.assertEqual(state.print_duration, 40.0)
+        self.assertEqual(state.total_duration, 100.0)
+        self.assertEqual(state.filament_used, 1500.0)
+        self.assertEqual(state.remaining_time, 60.0)
+        self.assertEqual(state.print_speed, 120.0)
+        self.assertTrue(state.is_paused)
+        self.assertEqual(state.idle_state, "Printing")
+
     def test_fans_and_lights(self):
         state = PrinterState()
         state.apply_status(

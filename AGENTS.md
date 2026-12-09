@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 39 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 51 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
@@ -83,6 +83,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   `# SPDX-License-Identifier: MIT` and a copyright line.
 - **Do not copy** vendor `zhongchuang` code or GPLv3 code from
   `display_connector` / `klipmi`. Use them as behavioural references only.
+- Do not push branches, create/update/merge PRs, or upload releases unless
+  explicitly asked to do so.
 - Do not redistribute the vendor TFT (`众创klipper.tft`).
 - Never use `shell=True` or build shell strings from file names/UI input.
 - Confirm destructive actions (cancel print, reboot, update, flash).

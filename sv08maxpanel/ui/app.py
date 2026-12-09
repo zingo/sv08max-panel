@@ -26,6 +26,8 @@ from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
 from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
+from ..screens.printing import PrintingScreen
+from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.wifi import WifiScreen
 
 log = logging.getLogger(__name__)
@@ -41,6 +43,8 @@ class App:
         self.main = MainScreen(self.panel, state, config.ui)
         self.wifi = WifiScreen(self.panel)
         self.fan = FanScreen(self.panel, state)
+        self.printing = PrintingScreen(self.panel, state)
+        self.stop_confirm = StopConfirmScreen()
         self.keypad = KeypadScreen()
         self.chamber_tip = ChamberTipScreen()
         self._screens: Dict[Page, Screen] = {
@@ -49,11 +53,14 @@ class App:
                 self.main,
                 self.wifi,
                 self.fan,
+                self.printing,
+                self.stop_confirm,
                 self.keypad,
                 self.chamber_tip,
             )
         }
         self._current_page: Optional[Page] = None
+        self._return_pages: list[Page] = []
         self._tasks: set[asyncio.Task] = set()
 
     async def run(self) -> None:
@@ -134,6 +141,22 @@ class App:
         except ValueError:
             return None
 
+    def return_page(self) -> None:
+        if self._return_pages:
+            target = self._return_pages.pop()
+        else:
+            target = (
+                Page.PRINTING
+                if self.state.print_state in ("printing", "paused")
+                else Page.MAIN
+            )
+        if target == Page.PRINTING and self.state.print_state not in (
+            "printing",
+            "paused",
+        ):
+            target = Page.MAIN
+        self.show_page(target)
+
     def show_page(self, target: Union[Page, int]) -> None:
         try:
             page = Page(target)
@@ -142,6 +165,9 @@ class App:
             return
         if self._current_page == page:
             return
+        if page in (Page.TEMP_KEYPAD, Page.WIFI, Page.FAN_LED, Page.CHAMBER_TIP):
+            if self._current_page is not None:
+                self._return_pages.append(self._current_page)
         if not self.panel.send(page_command(page.value)):
             return
         log.info("panel: page -> %s", page.value)
@@ -163,6 +189,17 @@ class App:
         while True:
             await asyncio.sleep(0.5)
             if self.state.klippy_state == "ready":
+                if self.state.print_state in ("printing", "paused") and self._current_page in (
+                    None,
+                    Page.STARTING,
+                    Page.MAIN,
+                ):
+                    self.show_page(Page.PRINTING)
+                elif (
+                    self.state.print_state not in ("printing", "paused")
+                    and self._current_page == Page.PRINTING
+                ):
+                    self.show_page(Page.MAIN)
                 if self._current_page in (None, Page.STARTING):
                     self.show_page(Page.MAIN)
                 screen = self._current_screen()

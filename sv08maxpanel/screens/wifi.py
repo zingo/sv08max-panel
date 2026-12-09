@@ -25,7 +25,7 @@ class WifiScreen(BaseScreen):
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         if widget == WifiWidget.OK:
-            ctx.show_page(Page.MAIN)
+            ctx.return_page()
             return True
         return False
 
