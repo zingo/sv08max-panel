@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Dict, Iterable, Optional
 
 INFO = "info"
 WARNING = "warning"
@@ -23,13 +23,29 @@ class Message:
 
     @property
     def persistent(self) -> bool:
-        return self.severity in (WARNING, ERROR)
+        return self.expires_at <= 0.0
 
 
 class MessageCenter:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        ignored_errors: Iterable[str] = (),
+        error_auto_dismiss_sec: int = 0,
+    ) -> None:
         self._messages: Dict[str, Message] = {}
+        self._ignored = tuple(
+            item.lower() for item in ignored_errors if item
+        )
+        self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
         self.revision = 0
+
+    def configure(
+        self, ignored_errors: Iterable[str], error_auto_dismiss_sec: int
+    ) -> None:
+        self._ignored = tuple(
+            item.lower() for item in ignored_errors if item
+        )
+        self._error_auto_dismiss = max(0, int(error_auto_dismiss_sec))
 
     @property
     def current(self) -> Optional[Message]:
@@ -66,10 +82,24 @@ class MessageCenter:
     def warning(
         self, text: str, source: str = "", now: Optional[float] = None
     ) -> bool:
-        return self._persistent(WARNING, text, source)
+        return self._persistent(WARNING, text, source, 0.0)
 
-    def error(self, text: str, source: str = "", now: Optional[float] = None) -> bool:
-        return self._persistent(ERROR, text, source)
+    def error(
+        self,
+        text: str,
+        source: str = "",
+        now: Optional[float] = None,
+        sticky: bool = False,
+    ) -> bool:
+        text = text.strip()
+        if not text or self._ignored_error(text):
+            return False
+        current_time = now if now is not None else time.monotonic()
+        if sticky or self._error_auto_dismiss <= 0:
+            expires_at = 0.0
+        else:
+            expires_at = current_time + self._error_auto_dismiss
+        return self._persistent(ERROR, text, source, expires_at)
 
     def dismiss(self) -> bool:
         current = self.current
@@ -91,7 +121,7 @@ class MessageCenter:
         expired = [
             key
             for key, message in self._messages.items()
-            if not message.persistent and current_time >= message.expires_at
+            if message.expires_at > 0 and current_time >= message.expires_at
         ]
         for key in expired:
             self._messages.pop(key, None)
@@ -100,13 +130,13 @@ class MessageCenter:
             return True
         return False
 
+    def _ignored_error(self, text: str) -> bool:
+        lowered = text.lower()
+        return any(item in lowered for item in self._ignored)
+
     def _persistent(
-        self, severity: str, text: str, source: str,
-        now: Optional[float] = None
+        self, severity: str, text: str, source: str, expires_at: float
     ) -> bool:
-        text = text.strip()
-        if not text:
-            return False
         key = source or text
         existing = self._messages.get(key)
         if existing is not None:
@@ -115,7 +145,7 @@ class MessageCenter:
             if _RANK[existing.severity] > _RANK[severity]:
                 return False
         self._messages[key] = Message(
-            text, severity, source, 0.0, self.revision + 1
+            text, severity, source, expires_at, self.revision + 1
         )
         self.revision += 1
         return True
