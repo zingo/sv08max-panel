@@ -33,6 +33,14 @@ macros. Demon macros are supported but never required.
 - Fan sliders control the actual discovered fans.
 - LED toggle drives the first available real `led *` object, e.g. `Printer_Lights`.
 
+**Klipper/Demon prompts**
+
+- Draws Moonraker `action:prompt_*` dialogs on the TFT and sends the selected
+  command back to Klipper.
+- Prompt titles, text, and buttons come from macros — for example Demon's
+  filament temperature selection — so new macro prompts work without hardcoding
+  them in the app.
+
 **Network info**
 
 - The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,
@@ -128,5 +136,5 @@ Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
 stock UI, including the printing dashboard, operate/fine-tune page, and filament
-load/unload page. 57 unit tests. See
+load/unload page, and Moonraker/Demon prompt overlays. 59 unit tests. See
 `PLAN.md` for remaining milestones.

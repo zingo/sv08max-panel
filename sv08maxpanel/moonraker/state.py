@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from ..prompt import Prompt, apply_prompt_line
+
 
 @dataclass
 class Heater:
@@ -32,6 +34,7 @@ class PrinterState:
     flow_factor: float = 1.0
     z_offset: float = 0.0
     has_demon: bool = False
+    prompt: Prompt = field(default_factory=Prompt)
     total_duration: float = 0.0
     filament_used: float = 0.0
     is_paused: bool = False
@@ -74,6 +77,9 @@ class PrinterState:
                 high = _number(section["max_temp"])
             if high > low:
                 self.temp_ranges[key] = (low, high)
+
+    def apply_gcode_response(self, message: str) -> None:
+        apply_prompt_line(self.prompt, message)
 
     def apply_status(self, status: dict) -> None:
         extruder = status.get("extruder")
