@@ -9,6 +9,7 @@ from typing import Dict, Optional, Union
 
 from ..compat.sv08max.pages import Page, describe_component
 from ..config import Config
+from ..dry_run import apply_dry_gcode
 from ..moonraker.client import MoonrakerClient
 from ..moonraker.state import PrinterState
 from ..panel.protocol import (
@@ -24,8 +25,11 @@ from ..panel.serial import Panel
 from ..screens.base import Screen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
+from ..screens.filament import FilamentScreen
 from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
+from ..screens.operate import OperateScreen
+from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.wifi import WifiScreen
@@ -34,8 +38,14 @@ log = logging.getLogger(__name__)
 
 
 class App:
-    def __init__(self, config: Config, state: PrinterState) -> None:
+    def __init__(
+        self,
+        config: Config,
+        state: PrinterState,
+        start_page: int | None = None,
+    ) -> None:
         self.config = config
+        self.start_page = start_page
         self.state = state
         self.events: asyncio.Queue = asyncio.Queue()
         self.panel = Panel(config.panel.port, config.panel.baud, self.events)
@@ -44,6 +54,9 @@ class App:
         self.wifi = WifiScreen(self.panel)
         self.fan = FanScreen(self.panel, state)
         self.printing = PrintingScreen(self.panel, state)
+        self.operate = OperateScreen(self.panel, state)
+        self.filament = FilamentScreen()
+        self.pause_tip = PauseTipScreen()
         self.stop_confirm = StopConfirmScreen()
         self.keypad = KeypadScreen()
         self.chamber_tip = ChamberTipScreen()
@@ -54,6 +67,9 @@ class App:
                 self.wifi,
                 self.fan,
                 self.printing,
+                self.operate,
+                self.filament,
+                self.pause_tip,
                 self.stop_confirm,
                 self.keypad,
                 self.chamber_tip,
@@ -72,7 +88,7 @@ class App:
             asyncio.create_task(self._animation_loop()),
         ]
         try:
-            self.show_page(Page.STARTING)
+            self.show_page(self.start_page if self.start_page is not None else Page.STARTING)
             await self._event_loop()
         finally:
             pending = list(self._tasks)
@@ -181,6 +197,33 @@ class App:
             self.main.animate(time.monotonic())
 
     def run_gcode(self, script: str) -> None:
+        if self.state.dry_run and apply_dry_gcode(self.state, script):
+            log.info("dry-run gcode: %s", script)
+            return
+        if self.state.fake_print:
+            command = script.strip().upper()
+            if command == "PAUSE":
+                self.state.fake_paused = True
+                self.state.print_state = "paused"
+                log.info("fake print: %s", script)
+                return
+            if command == "RESUME":
+                self.state.fake_paused = False
+                self.state.print_state = "printing"
+                log.info("fake print: %s", script)
+                return
+            if command.startswith("CANCEL_PRINT"):
+                self.state.fake_print = False
+                self.state.fake_paused = False
+                self.state.print_state = "cancelled"
+                log.info("fake print: %s", script)
+                return
+            if not self.state.real_gcode:
+                log.info("fake print: %s", script)
+                return
+        if self.state.dry_run:
+            log.info("dry-run gcode: %s", script)
+            return
         task = asyncio.create_task(self.moonraker.gcode(script))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -201,7 +244,12 @@ class App:
                 ):
                     self.show_page(Page.MAIN)
                 if self._current_page in (None, Page.STARTING):
-                    self.show_page(Page.MAIN)
+                    target = (
+                        Page(self.start_page)
+                        if self.start_page is not None
+                        else Page.MAIN
+                    )
+                    self.show_page(target)
                 screen = self._current_screen()
                 if screen is not None:
                     screen.update()

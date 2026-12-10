@@ -29,10 +29,17 @@ class PrinterState:
     print_duration: float = 0.0
     print_speed: float = 0.0
     print_speed_factor: float = 1.0
+    flow_factor: float = 1.0
+    z_offset: float = 0.0
+    has_demon: bool = False
     total_duration: float = 0.0
     filament_used: float = 0.0
     is_paused: bool = False
     idle_state: str = ""
+    fake_print: bool = False
+    fake_paused: bool = False
+    dry_run: bool = False
+    real_gcode: bool = False
 
     temp_ranges: Dict[str, Tuple[float, float]] = field(
         default_factory=lambda: {
@@ -102,6 +109,11 @@ class PrinterState:
                 self.print_speed = _number(gcode_move["speed"])
             if "speed_factor" in gcode_move:
                 self.print_speed_factor = _number(gcode_move["speed_factor"])
+            if "extrude_factor" in gcode_move:
+                self.flow_factor = _number(gcode_move["extrude_factor"])
+            homing = gcode_move.get("homing_origin")
+            if isinstance(homing, list) and len(homing) >= 3:
+                self.z_offset = _number(homing[2])
 
         print_stats = status.get("print_stats")
         if isinstance(print_stats, dict):
@@ -129,6 +141,15 @@ class PrinterState:
                 self.progress = max(0.0, min(100.0, float(display["progress"]) * 100.0))
             except (TypeError, ValueError):
                 pass
+
+        if self.fake_print:
+            self.print_state = "paused" if self.fake_paused else "printing"
+            self.filename = self.filename or "FAKE_PRINT.gcode"
+            self.progress = 42.0
+            self.print_duration = 123.0
+            self.total_duration = 300.0
+            self.print_speed = 600.0
+            self.is_paused = self.fake_paused
 
 
 def _led_on(color_data: object) -> bool:

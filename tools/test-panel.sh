@@ -113,7 +113,20 @@ systemctl stop makerbase-client
 
 echo "Starting sv08maxpanel. Press Ctrl+C to stop and restore the stock UI."
 status=0
-"$PYTHON" -m sv08maxpanel --config "$CONFIG" --log-level "$LOG_LEVEL" &
+args=(--config "$CONFIG" --log-level "$LOG_LEVEL")
+if [[ ${FAKE_PRINT:-0} == 1 ]]; then
+  args+=(--fake-print)
+fi
+if [[ ${DRY_RUN:-0} == 1 || ${FAKE_PRINTER:-0} == 1 ]]; then
+  args+=(--dry-run)
+fi
+if [[ ${REAL_GCODE:-0} == 1 ]]; then
+  args+=(--real-gcode)
+fi
+if [[ -n ${START_PAGE:-} ]]; then
+  args+=(--start-page "$START_PAGE")
+fi
+"$PYTHON" -m sv08maxpanel "${args[@]}" &
 child=$!
 printf "%s\n" "$child" >"$app_pid_file"
 wait "$child" || status=$?

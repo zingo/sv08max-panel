@@ -12,10 +12,20 @@ from .moonraker.state import PrinterState
 from .ui.app import App
 
 
-async def _run(config) -> None:
+async def _run(
+    config,
+    fake_print: bool = False,
+    dry_run: bool = False,
+    real_gcode: bool = False,
+    start_page: int | None = None,
+) -> None:
     # Build the app inside the running loop: Python 3.9 binds asyncio
     # primitives (Queue/Lock) to the loop that exists at creation time.
-    app = App(config, PrinterState())
+    state = PrinterState()
+    state.fake_print = fake_print
+    state.dry_run = dry_run
+    state.real_gcode = real_gcode
+    app = App(config, state, start_page)
     await app.run()
 
 
@@ -23,12 +33,41 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="sv08maxpanel")
     parser.add_argument("--config", default=None, help="TOML config path")
     parser.add_argument("--log-level", default="INFO")
+    parser.add_argument(
+        "--fake-print",
+        action="store_true",
+        help="keep a fake printing state for UI/control testing",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="log gcode instead of sending it to the printer",
+    )
+    parser.add_argument(
+        "--real-gcode",
+        action="store_true",
+        help="allow real gcode while fake-print state is active",
+    )
+    parser.add_argument(
+        "--start-page",
+        type=int,
+        default=None,
+        help="open this page on startup for developer testing",
+    )
     args = parser.parse_args(argv)
 
     setup_logging(args.log_level)
     config = load_config(args.config)
     try:
-        asyncio.run(_run(config))
+        asyncio.run(
+            _run(
+                config,
+                args.fake_print,
+                args.dry_run,
+                args.real_gcode,
+                args.start_page,
+            )
+        )
     except KeyboardInterrupt:
         pass
     return 0

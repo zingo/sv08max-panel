@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 51 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 57 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
@@ -90,6 +90,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Confirm destructive actions (cancel print, reboot, update, flash).
 - Do not auto-hide Klipper `shutdown`/`error`/MCU faults.
 - Keep Moonraker API calls feature-detected; optional objects are optional.
+- Demon macros may differ from stock macros. Detect the active set, use the
+  matching commands, and test both with/without Demon going forward.
 - Prefer compatibility mode until a feature is explicitly moved to canvas.
 - Keep page/widget IDs as page-scoped `IntEnum`s in
   `compat/sv08max/pages.py` (`Page`, `MainWidget`, `FanWidget`, ...).
@@ -118,6 +120,10 @@ cd /home/sovol/sv08maxpanel && ./install.sh
 
 # on the printer: test the new app, auto-restore stock on exit/Ctrl+C
 sudo tools/test-panel.sh
+sudo env START_PAGE=22 tools/test-panel.sh       # direct page test
+sudo env FAKE_PRINT=1 tools/test-panel.sh        # fake printing UI
+sudo env DRY_RUN=1 tools/test-panel.sh           # log gcode only
+sudo env FAKE_PRINT=1 REAL_GCODE=1 tools/test-panel.sh  # real gcode, fake UI
 
 # static checks (from repo root; install once with pip install -e '.[dev]')
 ruff check .

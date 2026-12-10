@@ -29,6 +29,27 @@ For each page:
 Don't copy the stock app 100%: reuse its flow, map the data correctly, improve
 the UX where useful, and keep the stock screen as fallback.
 
+## Developer test modes
+
+`tools/test-panel.sh` supports environment flags for safe UI and page testing:
+
+```bash
+sudo env FAKE_PRINT=1 tools/test-panel.sh
+sudo env DRY_RUN=1 tools/test-panel.sh
+sudo env FAKE_PRINT=1 DRY_RUN=1 tools/test-panel.sh
+sudo env START_PAGE=22 tools/test-panel.sh
+sudo env FAKE_PRINT=1 REAL_GCODE=1 tools/test-panel.sh
+```
+
+- `FAKE_PRINT=1`: fake a printing state so print pages are reachable.
+- `DRY_RUN=1`: log gcode and update local UI state, but send nothing.
+- `FAKE_PRINT=1 DRY_RUN=1`: fully simulated print flow.
+- `START_PAGE=22`: open a specific page directly for testing.
+- `FAKE_PRINT=1 REAL_GCODE=1`: fake the print UI but send real gcode.
+
+`sudo` resets the environment, so put these variables after `sudo` via
+`sudo env`, not before `sudo`.
+
 ## Get the correct screen firmware first
 
 The vendor installer package and the files on the printer do **not** necessarily
