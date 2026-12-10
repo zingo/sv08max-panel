@@ -1,11 +1,12 @@
-"""Info banner and warning/error modal for Moonraker/Klipper messages."""
+"""Info page and full-screen dialogs for Moonraker/Klipper messages."""
 
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
 from ..messages import ERROR, INFO, Message
-from ..panel.protocol import raw
+from ..panel.protocol import page as page_command
+from ..panel.protocol import raw, text_lines, visibility
 from ..panel.serial import Panel
 from ..theme import rgb565
 from .draw import fill, text, wrap_lines
@@ -31,15 +32,21 @@ class MessageOverlay:
         self._buttons: List[Tuple[int, int, int, int, str]] = []
 
     def draw(self, message: Message) -> None:
-        self.panel.send(raw("sendxy=1"))
         if message.revision != self.revision:
             self._page = 0
         self._message = message
         self.revision = message.revision
-        lines = wrap_lines(message.text, 58)
-        if message.severity == INFO and len(lines) <= 2:
+        display_text = (
+            f"{message.source}: {message.text}" if message.source else message.text
+        )
+        lines = wrap_lines(display_text, 34)
+        if len(display_text) <= 200 and len(lines) <= 6:
             self._draw_info(message, lines)
         else:
+            self.panel.send(page_command(1))
+            self.panel.send(visibility("t0", 0))
+            self.panel.send(raw("sendxy=1"))
+            lines = wrap_lines(message.text, 58)
             page_size = 7
             self._pages = [
                 lines[index : index + page_size]
@@ -71,17 +78,13 @@ class MessageOverlay:
                 if self._message is not None:
                     self._draw_modal(self._message)
                 return False
-        if not self.modal:
-            return y >= 228
         return True
 
     def _draw_info(self, message: Message, lines: List[str]) -> None:
-        fill(self.panel, 0, 228, 480, 44, _BG)
-        fill(self.panel, 0, 228, 4, 44, _INFO)
-        if message.source:
-            lines = wrap_lines(f"{message.source}: {message.text}", 58)
-        for index, line in enumerate(lines[:2]):
-            text(self.panel, 12, 232 + index * 18, 454, 20, line, _TEXT, _BG)
+        self.panel.send(page_command(1))
+        self.panel.send(visibility("t0", 1))
+        self.panel.send(raw("sendxy=1"))
+        self.panel.send(text_lines("t0", lines))
         self.modal = False
         self._pages = []
         self._buttons = []

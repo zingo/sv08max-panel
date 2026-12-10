@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from ..panel.protocol import raw
+from ..panel.protocol import page as page_command
+from ..panel.protocol import raw, text_lines, visibility
 from ..panel.serial import Panel
 from ..prompt import Prompt
 from ..theme import rgb565
@@ -27,9 +28,28 @@ class PromptOverlay:
         self._pages: List[List[str]] = []
         self._page = 0
         self._text_rect = (8, 48, 464, 100)
+        self._t0_mode = False
 
     def draw(self, prompt: Prompt) -> None:
+        t0_text = prompt.title + "\r" + "\n".join(prompt.text)
+        t0_lines = wrap_lines(t0_text, 34)
+        if not prompt.buttons and len(t0_text) <= 200 and len(t0_lines) <= 6:
+            self.panel.send(page_command(1))
+            self.panel.send(visibility("t0", 1))
+            self.panel.send(raw("sendxy=1"))
+            self.panel.send(text_lines("t0", t0_lines))
+            self._buttons.clear()
+            self._pages = []
+            self._page = 0
+            self._t0_mode = True
+            self.active = True
+            self.revision = prompt.revision
+            self._prompt = prompt
+            return
+        self.panel.send(page_command(1))
+        self.panel.send(visibility("t0", 0))
         self.panel.send(raw("sendxy=1"))
+        self._t0_mode = False
         fill(self.panel, 0, 0, 480, 272, _BG)
         fill(self.panel, 8, 8, 464, 34, _PANEL)
         text(self.panel, 16, 12, 400, 26, prompt.title, _ACCENT, _PANEL)
@@ -37,10 +57,11 @@ class PromptOverlay:
         text(self.panel, 444, 12, 20, 26, "X", _ACCENT, _PANEL)
 
         buttons = prompt.buttons[:8]
-        rows = (len(buttons) + 1) // 2 if buttons else 0
-        button_height = 32
+        columns = 2 if len(buttons) > 4 else 1
+        rows = (len(buttons) + columns - 1) // columns if buttons else 0
+        button_height = 30
         gap = 4
-        start_y = max(122, 272 - rows * (button_height + gap) - 6) if rows else 234
+        start_y = max(122, 258 - rows * (button_height + gap)) if rows else 230
         available_lines = max(1, (start_y - 58) // 19)
         lines = wrap_lines("\n".join(prompt.text), 58)
         page_size = max(1, available_lines - 1) if len(lines) > available_lines else available_lines
@@ -56,7 +77,6 @@ class PromptOverlay:
             text(self.panel, 16, start_y - 20, 448, 18, indicator, _ACCENT, _BG)
 
         self._buttons.clear()
-        columns = 2 if len(buttons) > 4 else 1
         width = 216 if columns == 2 else 448
         for index, button in enumerate(buttons):
             col = index % columns
@@ -78,8 +98,11 @@ class PromptOverlay:
         self._prompt = None
         self._pages = []
         self._page = 0
+        self._t0_mode = False
 
     def handle_touch(self, x: int, y: int) -> str | None:
+        if self._t0_mode:
+            return "__dismiss__"
         for left, top, width, height, command in self._buttons:
             if left <= x < left + width and top <= y < top + height:
                 return command

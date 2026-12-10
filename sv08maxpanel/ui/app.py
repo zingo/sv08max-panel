@@ -17,6 +17,7 @@ from ..panel.protocol import (
     SliderEvent,
     TextEvent,
     TouchEvent,
+    visibility,
 )
 from ..panel.protocol import (
     page as page_command,
@@ -259,6 +260,8 @@ class App:
             await asyncio.sleep(0.5)
             self.state.messages.tick(time.monotonic())
             self._sync_overlays()
+            if self._overlay_active():
+                continue
             if self.state.klippy_state == "ready":
                 if self.state.print_state in ("printing", "paused") and self._current_page in (
                     None,
@@ -301,7 +304,8 @@ class App:
             self.prompt_overlay.clear()
             if self.message_overlay.active:
                 self.message_overlay.clear()
-            self._redraw_current()
+            if message is None:
+                self._redraw_current()
         if message is not None:
             if (
                 not self.message_overlay.active
@@ -312,16 +316,21 @@ class App:
             self.message_overlay.clear()
             self._redraw_current()
 
+    def _overlay_active(self) -> bool:
+        return self.prompt_overlay.active or self.message_overlay.active
+
     def _redraw_current(self) -> None:
         if self._current_page is not None:
             current = self._current_page
+            if current == Page.STARTING:
+                self.panel.send(visibility("t0", 1))
             self._current_page = None
             self.show_page(current)
 
     async def _animation_loop(self) -> None:
         while True:
             await asyncio.sleep(0.15)
-            if self._current_page == Page.MAIN:
+            if not self._overlay_active() and self._current_page == Page.MAIN:
                 self.main.animate(time.monotonic())
 
     def _current_screen(self) -> Optional[Screen]:
