@@ -120,6 +120,10 @@ cd /home/sovol/sv08maxpanel && ./install.sh
 
 # on the printer: test the new app, auto-restore stock on exit/Ctrl+C
 sudo tools/test-panel.sh
+sudo env START_PAGE=22 tools/test-panel.sh       # direct page test
+sudo env FAKE_PRINT=1 tools/test-panel.sh        # fake printing UI
+sudo env DRY_RUN=1 tools/test-panel.sh           # log gcode only
+sudo env FAKE_PRINT=1 REAL_GCODE=1 tools/test-panel.sh  # real gcode, fake UI
 
 # static checks (from repo root; install once with pip install -e '.[dev]')
 ruff check .
