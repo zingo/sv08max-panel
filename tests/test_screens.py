@@ -5,7 +5,10 @@ from sv08maxpanel.config import UiConfig
 from sv08maxpanel.moonraker.state import PrinterState
 from sv08maxpanel.panel.protocol import TERM
 from sv08maxpanel.screens.fan import FanScreen
+from sv08maxpanel.screens.filament import FilamentScreen
 from sv08maxpanel.screens.main import MainScreen
+from sv08maxpanel.screens.operate import OperateScreen
+from sv08maxpanel.screens.pause_tip import PauseTipScreen
 from sv08maxpanel.screens.printing import PrintingScreen
 from sv08maxpanel.screens.stop_confirm import StopConfirmScreen
 from sv08maxpanel.screens.widgets import TftWriter
@@ -121,6 +124,53 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(self.ctx.gcode, ["PAUSE", "RESUME"])
         screen.handle_component(4, self.ctx)
         self.assertEqual(self.ctx.pages, [Page.IF_STOP])
+
+    def test_printing_operate_and_filament_navigation(self):
+        state = PrinterState()
+        state.print_state = "printing"
+        screen = PrintingScreen(self.panel, state)
+        screen.handle_component(5, self.ctx)
+        screen.handle_component(7, self.ctx)
+        self.assertEqual(self.ctx.pages, [Page.OPERATE, Page.PAUSE_TIP])
+        state.print_state = "paused"
+        screen.handle_component(7, self.ctx)
+        self.assertEqual(self.ctx.pages[-1], Page.PRINT_FILAMENT)
+
+    def test_filament_actions_and_back(self):
+        screen = FilamentScreen()
+        self.assertTrue(screen.handle_component(5, self.ctx))
+        self.assertTrue(screen.handle_component(6, self.ctx))
+        self.assertTrue(screen.handle_component(7, self.ctx))
+        self.assertTrue(screen.handle_component(8, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["LOAD_FILAMENT", "UNLOAD_FILAMENT", "BUFFER_LONG_UNLOAD_FILAMENT"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MAIN])
+
+    def test_operate_controls(self):
+        state = PrinterState()
+        state.flow_factor = 1.0
+        state.print_speed_factor = 1.0
+        screen = OperateScreen(self.panel, state)
+        screen.handle_component(1, self.ctx)
+        screen.handle_component(4, self.ctx)
+        screen.handle_component(6, self.ctx)
+        screen.handle_component(10, self.ctx)
+        screen.handle_component(13, self.ctx)
+        self.assertEqual(
+            self.ctx.gcode,
+            [
+                "SET_GCODE_OFFSET Z_ADJUST=+0.01 MOVE=1",
+                "M221 S99",
+                "M220 S101",
+            ],
+        )
+
+    def test_operate_back_and_pause_tip(self):
+        self.assertTrue(OperateScreen(self.panel, PrinterState()).handle_component(0, self.ctx))
+        self.assertTrue(PauseTipScreen().handle_component(0, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MAIN, Page.MAIN])
 
     def test_stop_confirmation(self):
         screen = StopConfirmScreen()

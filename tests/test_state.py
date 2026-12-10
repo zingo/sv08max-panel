@@ -1,5 +1,6 @@
 import unittest
 
+from sv08maxpanel.dry_run import apply_dry_gcode
 from sv08maxpanel.moonraker.state import (
     Heater,
     PrinterState,
@@ -107,6 +108,33 @@ class StateTests(unittest.TestCase):
         self.assertEqual(state.print_speed, 120.0)
         self.assertTrue(state.is_paused)
         self.assertEqual(state.idle_state, "Printing")
+
+    def test_fake_print_state(self):
+        state = PrinterState()
+        state.fake_print = True
+        state.apply_status({"print_stats": {"state": "standby", "filename": ""}})
+        self.assertEqual(state.print_state, "printing")
+        self.assertEqual(state.filename, "FAKE_PRINT.gcode")
+        self.assertEqual(state.progress, 42.0)
+        self.assertGreater(state.remaining_time, 0.0)
+        state.fake_paused = True
+        state.apply_status({})
+        self.assertEqual(state.print_state, "paused")
+        self.assertTrue(state.is_paused)
+
+    def test_dry_run_state_updates(self):
+        state = PrinterState()
+        self.assertTrue(
+            apply_dry_gcode(
+                state, "SET_GCODE_OFFSET Z_ADJUST=+0.10 MOVE=1"
+            )
+        )
+        self.assertAlmostEqual(state.z_offset, 0.1)
+        self.assertTrue(apply_dry_gcode(state, "M220 S125"))
+        self.assertAlmostEqual(state.print_speed_factor, 1.25)
+        self.assertTrue(apply_dry_gcode(state, "M221 S95"))
+        self.assertAlmostEqual(state.flow_factor, 0.95)
+        self.assertFalse(apply_dry_gcode(state, "PAUSE"))
 
     def test_fans_and_lights(self):
         state = PrinterState()

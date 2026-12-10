@@ -133,6 +133,12 @@ class MoonrakerClient:
         leds = sorted(name for name in available if name.startswith("led "))
         self.state.fan_objects = fan_objects[:4]
         self.state.led_object = leds[0] if leds else None
+        self.state.has_demon = any(
+            name.startswith("gcode_macro _AUTO_LIGHTS")
+            or name.startswith("gcode_macro _LOADING_LIGHT")
+            for name in available
+        )
+        log.info("moonraker: demon macros=%s", self.state.has_demon)
         log.info(
             "moonraker: fans %s, led %s",
             self.state.fan_objects,

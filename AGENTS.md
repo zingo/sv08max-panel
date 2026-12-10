@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 51 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 57 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
@@ -90,6 +90,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Confirm destructive actions (cancel print, reboot, update, flash).
 - Do not auto-hide Klipper `shutdown`/`error`/MCU faults.
 - Keep Moonraker API calls feature-detected; optional objects are optional.
+- Demon macros may differ from stock macros. Detect the active set, use the
+  matching commands, and test both with/without Demon going forward.
 - Prefer compatibility mode until a feature is explicitly moved to canvas.
 - Keep page/widget IDs as page-scoped `IntEnum`s in
   `compat/sv08max/pages.py` (`Page`, `MainWidget`, `FanWidget`, ...).

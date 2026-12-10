@@ -141,6 +141,16 @@ class PrintingScreen(BaseScreen):
         if widget == _STOP:
             ctx.show_page(Page.IF_STOP)
             return True
+        if widget == 5:
+            ctx.show_page(Page.OPERATE)
+            return True
+        if widget == 7:
+            ctx.show_page(
+                Page.PAUSE_TIP
+                if self.state.print_state == "printing"
+                else Page.PRINT_FILAMENT
+            )
+            return True
         return False
 
     def handle_slider(self, widget: int, value: int, ctx: ScreenContext) -> bool:
