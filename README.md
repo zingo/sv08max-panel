@@ -35,8 +35,8 @@ macros. Demon macros are supported but never required.
 
 **Klipper/Demon prompts**
 
-- The stock client ignores `action:prompt_*` responses. This version draws those
-  dialogs on the TFT and sends the selected command back to Klipper.
+- Draws Moonraker `action:prompt_*` dialogs on the TFT and sends the selected
+  command back to Klipper.
 - Prompt titles, text, and buttons come from macros — for example Demon's
   filament temperature selection — so new macro prompts work without hardcoding
   them in the app.
