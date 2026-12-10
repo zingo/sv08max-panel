@@ -1,5 +1,15 @@
 # Developer guide
 
+## Engineering principles
+
+- **KISS:** keep changes and PRs small, direct, and easy to review. Avoid
+  speculative abstractions and unnecessary dependencies.
+- **Good design:** clear module boundaries, small screens/helpers, explicit data
+  flow, and tests for behaviour.
+- **Resource-aware:** this runs on the printer. Avoid busy loops, excessive
+  polling, large dependencies, noisy logs, and repeated allocations. Prefer
+  event-driven or low-frequency updates where practical.
+
 ## Page-by-page compatibility workflow
 
 Start with the generated page maps in `tft-pages/html/index.html`.
@@ -121,16 +131,6 @@ sudo tools/probe-page.sh 10 --text-ids text10,text11,text12,text13
 
 Always double-check names against the **currently flashed** TFT: a local vendor
 TFT can differ from the printer's firmware.
-
-## Engineering principles
-
-- **KISS:** keep changes and PRs small, direct, and easy to review. Avoid
-  speculative abstractions and unnecessary dependencies.
-- **Good design:** clear module boundaries, small screens/helpers, explicit data
-  flow, and tests for behaviour.
-- **Resource-aware:** this runs on the printer. Avoid busy loops, excessive
-  polling, large dependencies, noisy logs, and repeated allocations. Prefer
-  event-driven or low-frequency updates where practical.
 
 ## Licensing and vendor files
 
