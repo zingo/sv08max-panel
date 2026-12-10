@@ -153,5 +153,5 @@ client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
 stock UI, including the printing dashboard, operate/fine-tune page, and filament
 load/unload page, Moonraker/Demon prompt overlays, and live Klipper/Moonraker
-messages. 78 unit tests. See
+messages. 79 unit tests. See
 `PLAN.md` for remaining milestones.

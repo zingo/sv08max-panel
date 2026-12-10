@@ -1,6 +1,6 @@
 # SV08 Max Panel — Python client for the stock TJC screen
 
-**Status:** compatibility mode v1 in progress (main page + temperature keypad)
+**Status:** compatibility mode v1 (M0/M1 complete; printing, operate, filament, fans/LED, Wi-Fi and overlays implemented)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT
@@ -672,6 +672,10 @@ timelapse = true
 - A way to switch between the used code this or original. Could be via ssh and in the future some config from the printer web ui (later) but as this might not work good it should be easy to run original code if needed in a really easy way.
 
 ### M1 — dashboard via stock pages (P0)
+
+**Status: complete.** Page 10 is the idle dashboard; active prints switch to
+page 21, which is the intended dashboard transition.
+
 - Moonraker client + state subscription.
 - Drive `TJC_PAGE_MAIN` objects: temps, targets, print state, progress, quick
   actions.

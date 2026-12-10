@@ -42,6 +42,25 @@ class MessageCenterTests(unittest.TestCase):
         center.dismiss()
         self.assertIsNone(center.current)
 
+    def test_ignored_errors_are_dropped(self):
+        center = MessageCenter(ignored_errors=["known"])
+        self.assertFalse(center.error("Known issue"))
+        self.assertIsNone(center.current)
+
+    def test_transient_errors_auto_dismiss(self):
+        center = MessageCenter(error_auto_dismiss_sec=5)
+        center.error("Probe failed", now=10.0)
+        self.assertEqual(center.current.severity, ERROR)
+        self.assertFalse(center.tick(14.0))
+        self.assertTrue(center.tick(15.0))
+        self.assertIsNone(center.current)
+
+    def test_sticky_errors_do_not_auto_dismiss(self):
+        center = MessageCenter(error_auto_dismiss_sec=5)
+        center.error("Klipper shutdown", now=10.0, sticky=True)
+        self.assertFalse(center.tick(100.0))
+        self.assertEqual(center.current.severity, ERROR)
+
     def test_dismiss_and_clear_source(self):
         center = MessageCenter()
         center.warning("Check bed", "Print")

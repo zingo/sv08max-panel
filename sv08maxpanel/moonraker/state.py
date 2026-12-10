@@ -117,7 +117,7 @@ class PrinterState:
 
     def klippy_shutdown(self) -> None:
         self.klippy_state = "shutdown"
-        self.messages.error("Klipper shutdown", "Klipper")
+        self.messages.error("Klipper shutdown", "Klipper", sticky=True)
 
     def klippy_disconnected(self) -> None:
         self.klippy_state = "disconnected"
@@ -154,7 +154,9 @@ class PrinterState:
         messages = data.get("sudo_messages") or []
         text = "; ".join(str(item) for item in messages if item)
         if requested:
-            self.messages.error(text or "Moonraker requires sudo", "Sudo")
+            self.messages.error(
+                text or "Moonraker requires sudo", "Sudo", sticky=True
+            )
         else:
             self.messages.clear_source("Sudo")
             if text:
@@ -209,7 +211,9 @@ class PrinterState:
             self.state_message = str(webhooks.get("state_message", ""))
             if self.klippy_state in ("shutdown", "error"):
                 self.messages.error(
-                    self.state_message or f"Klipper {self.klippy_state}", "Klipper"
+                    self.state_message or f"Klipper {self.klippy_state}",
+                    "Klipper",
+                    sticky=True,
                 )
             elif self.klippy_state == "ready" and old_state in ("shutdown", "error"):
                 self.messages.clear_source("Klipper")
@@ -236,7 +240,9 @@ class PrinterState:
             if self.print_state == "error" and (
                 old_state != "error" or self.message != old_message
             ):
-                self.messages.error(self.message or "Print error", "Print")
+                self.messages.error(
+                    self.message or "Print error", "Print", sticky=True
+                )
             elif old_state == "error":
                 self.messages.clear_source("Print")
             elif self.message and self.message != old_message:
