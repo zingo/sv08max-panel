@@ -97,6 +97,16 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   dispatch events, own navigation/tasks, and implement `ScreenContext`.
 - Share cached TFT writes through `screens/widgets.py` (`TftWriter`).
 
+### Engineering principles
+
+- Keep code and PRs **KISS** (Keep It Simple, Stupid): make the smallest clear
+  change, avoid speculative abstractions, and prefer readable solutions.
+- Thrive towards good design: clear boundaries, small screens/helpers, explicit
+  data flow, and tests around behaviour rather than implementation details.
+- Be resource-conscious on the printer: avoid unnecessary polling, busy loops,
+  large dependencies, excessive logging, and repeated allocations. Prefer
+  event-driven or low-frequency updates where practical.
+
 ## Commands
 
 ```bash
