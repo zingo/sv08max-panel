@@ -33,6 +33,14 @@ macros. Demon macros are supported but never required.
 - Fan sliders control the actual discovered fans.
 - LED toggle drives the first available real `led *` object, e.g. `Printer_Lights`.
 
+**Klipper/Demon prompts**
+
+- The stock client ignores `action:prompt_*` responses. This version draws those
+  dialogs on the TFT and sends the selected command back to Klipper.
+- Prompt titles, text, and buttons come from macros — for example Demon's
+  filament temperature selection — so new macro prompts work without hardcoding
+  them in the app.
+
 **Network info**
 
 - The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,
