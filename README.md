@@ -41,6 +41,13 @@ macros. Demon macros are supported but never required.
   filament temperature selection — so new macro prompts work without hardcoding
   them in the app.
 
+**Live Klipper/Moonraker messages**
+
+- Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
+  `RESPOND TYPE=error` failures from Demon and other macros.
+- Print, webhook, connection, service, CPU-throttle, sudo, and update alerts use
+  a banner or dismissible warning/error dialog.
+
 **Network info**
 
 - The Wi-Fi popup shows **ETH IP**, link speed/duplex, **WLAN IP**, Wi-Fi signal,
@@ -136,5 +143,6 @@ Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
 stock UI, including the printing dashboard, operate/fine-tune page, and filament
-load/unload page, and Moonraker/Demon prompt overlays. 59 unit tests. See
+load/unload page, Moonraker/Demon prompt overlays, and live Klipper/Moonraker
+messages. 71 unit tests. See
 `PLAN.md` for remaining milestones.

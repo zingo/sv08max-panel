@@ -1,0 +1,46 @@
+import unittest
+
+from sv08maxpanel.messages import ERROR, INFO, WARNING, MessageCenter
+
+
+class MessageCenterTests(unittest.TestCase):
+    def test_info_expires(self):
+        center = MessageCenter()
+        self.assertTrue(center.info("Heating", now=10.0, timeout=2.0))
+        self.assertEqual(center.current.severity, INFO)
+        self.assertFalse(center.tick(11.0))
+        self.assertTrue(center.tick(12.0))
+        self.assertIsNone(center.current)
+
+    def test_duplicate_info_refreshes_timer(self):
+        center = MessageCenter()
+        center.info("Heating", now=10.0, timeout=2.0)
+        revision = center.revision
+        self.assertFalse(center.info("Heating", now=11.0, timeout=2.0))
+        self.assertEqual(center.revision, revision)
+        self.assertFalse(center.tick(12.5))
+        self.assertTrue(center.tick(13.1))
+
+    def test_info_does_not_hide_warning(self):
+        center = MessageCenter()
+        center.warning("Bed is cold")
+        self.assertFalse(center.info("Heating"))
+        self.assertEqual(center.current.severity, WARNING)
+
+    def test_error_cannot_be_replaced_by_warning(self):
+        center = MessageCenter()
+        center.error("Thermal runaway")
+        self.assertFalse(center.warning("Check heater"))
+        self.assertEqual(center.current.severity, ERROR)
+
+    def test_dismiss_and_clear_source(self):
+        center = MessageCenter()
+        center.warning("Check bed", "Print")
+        self.assertFalse(center.clear_source("Klipper"))
+        self.assertTrue(center.clear_source("Print"))
+        self.assertIsNone(center.current)
+        self.assertFalse(center.dismiss())
+
+
+if __name__ == "__main__":
+    unittest.main()

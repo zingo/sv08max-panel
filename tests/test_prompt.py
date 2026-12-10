@@ -23,6 +23,12 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(prompt.buttons[1].label, "Cancel")
         self.assertTrue(prompt.buttons[1].command.startswith("RESPOND"))
 
+    def test_prompt_groups_are_ignored(self):
+        prompt = Prompt()
+        self.assertTrue(apply_prompt_line(prompt, "action:prompt_button_group_start"))
+        self.assertTrue(apply_prompt_line(prompt, "action:prompt_button_group_end"))
+        self.assertEqual(prompt.buttons, [])
+
     def test_prompt_end(self):
         prompt = Prompt()
         apply_prompt_line(prompt, "action:prompt_begin Test")

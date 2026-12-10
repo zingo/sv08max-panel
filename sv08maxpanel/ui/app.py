@@ -33,6 +33,7 @@ from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.wifi import WifiScreen
+from .message_overlay import MessageOverlay
 from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
@@ -53,6 +54,7 @@ class App:
         self.moonraker = MoonrakerClient(config.moonraker.websocket, state)
         self.main = MainScreen(self.panel, state, config.ui)
         self.prompt_overlay = PromptOverlay(self.panel)
+        self.message_overlay = MessageOverlay(self.panel)
         self.wifi = WifiScreen(self.panel)
         self.fan = FanScreen(self.panel, state)
         self.printing = PrintingScreen(self.panel, state)
@@ -112,9 +114,18 @@ class App:
                 if command is not None:
                     self.run_gcode(command)
                     self.state.prompt.end()
-                    self._sync_prompt()
+                    self._sync_overlays()
                 return
             if not isinstance(event, TouchEvent):
+                return
+        if self.message_overlay.active:
+            if isinstance(event, TouchEvent) and event.pressed:
+                if self.message_overlay.handle_touch(event.x, event.y):
+                    self.state.messages.dismiss()
+                    self._sync_overlays()
+                if self.message_overlay.modal:
+                    return
+            elif self.message_overlay.modal:
                 return
         if isinstance(event, ComponentEvent):
             log.debug(
@@ -243,7 +254,8 @@ class App:
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
-            self._sync_prompt()
+            self.state.messages.tick(time.monotonic())
+            self._sync_overlays()
             if self.state.klippy_state == "ready":
                 if self.state.print_state in ("printing", "paused") and self._current_page in (
                     None,
@@ -270,20 +282,38 @@ class App:
                 if self._current_page in (None, Page.MAIN, Page.STARTING):
                     self.show_page(Page.STARTING)
 
-    def _sync_prompt(self) -> None:
+    def _sync_overlays(self) -> None:
         prompt = self.state.prompt
+        message = self.state.messages.current
         if prompt.visible:
+            if self.message_overlay.active:
+                self.message_overlay.clear()
             if (
                 not self.prompt_overlay.active
                 or self.prompt_overlay.revision != prompt.revision
             ):
                 self.prompt_overlay.draw(prompt)
-        elif self.prompt_overlay.active:
+            return
+        if self.prompt_overlay.active:
             self.prompt_overlay.clear()
-            if self._current_page is not None:
-                current = self._current_page
-                self._current_page = None
-                self.show_page(current)
+            if self.message_overlay.active:
+                self.message_overlay.clear()
+            self._redraw_current()
+        if message is not None:
+            if (
+                not self.message_overlay.active
+                or self.message_overlay.revision != message.revision
+            ):
+                self.message_overlay.draw(message)
+        elif self.message_overlay.active:
+            self.message_overlay.clear()
+            self._redraw_current()
+
+    def _redraw_current(self) -> None:
+        if self._current_page is not None:
+            current = self._current_page
+            self._current_page = None
+            self.show_page(current)
 
     async def _animation_loop(self) -> None:
         while True:

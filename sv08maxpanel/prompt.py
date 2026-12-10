@@ -63,6 +63,8 @@ def apply_prompt_line(prompt: Prompt, message: str) -> bool:
         label, _, rest = value.partition("|")
         command, _, style = rest.partition("|")
         prompt.add_button(label, command, style)
+    elif action in ("prompt_button_group_start", "prompt_button_group_end"):
+        pass
     elif action == "prompt_show":
         prompt.show()
     elif action == "prompt_end":

@@ -98,6 +98,32 @@ class MoonrakerClient:
                 params = message.get("params") or []
                 if params and isinstance(params[0], str):
                     self.state.apply_gcode_response(params[0])
+            elif method == "notify_klippy_ready":
+                self.state.klippy_ready()
+            elif method == "notify_klippy_shutdown":
+                self.state.klippy_shutdown()
+            elif method == "notify_klippy_disconnected":
+                self.state.klippy_disconnected()
+            elif method == "notify_sudo_alert":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_sudo_alert(params[0])
+            elif method == "notify_cpu_throttled":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_cpu_throttled(params[0])
+            elif method == "notify_service_state_changed":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_service_state(params[0])
+            elif method == "notify_update_response":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_update_response(params[0])
+            elif method == "notify_announcement_update":
+                params = message.get("params") or []
+                if params and isinstance(params[0], dict):
+                    self.state.apply_announcement_update(params[0])
 
     async def _request(
         self, method: str, params: Optional[dict] = None, timeout: float = 10.0
