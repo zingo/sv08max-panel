@@ -23,15 +23,24 @@ class MessageCenterTests(unittest.TestCase):
 
     def test_info_does_not_hide_warning(self):
         center = MessageCenter()
-        center.warning("Bed is cold")
-        self.assertFalse(center.info("Heating"))
+        center.warning("Bed is cold", "Print")
+        self.assertTrue(center.info("Heating", "Klipper"))
         self.assertEqual(center.current.severity, WARNING)
 
     def test_error_cannot_be_replaced_by_warning(self):
         center = MessageCenter()
-        center.error("Thermal runaway")
-        self.assertFalse(center.warning("Check heater"))
+        center.error("Thermal runaway", "Klipper")
+        self.assertFalse(center.warning("Check heater", "Klipper"))
         self.assertEqual(center.current.severity, ERROR)
+
+    def test_connect_clears_disconnect(self):
+        center = MessageCenter()
+        center.warning("Moonraker lost connection", "Moonraker")
+        center.error("Thermal runaway", "Klipper")
+        self.assertTrue(center.clear_source("Moonraker"))
+        self.assertEqual(center.current.severity, ERROR)
+        center.dismiss()
+        self.assertIsNone(center.current)
 
     def test_dismiss_and_clear_source(self):
         center = MessageCenter()

@@ -32,7 +32,9 @@ class PromptOverlay:
         self.panel.send(raw("sendxy=1"))
         fill(self.panel, 0, 0, 480, 272, _BG)
         fill(self.panel, 8, 8, 464, 34, _PANEL)
-        text(self.panel, 16, 12, 448, 26, prompt.title, _ACCENT, _PANEL)
+        text(self.panel, 16, 12, 400, 26, prompt.title, _ACCENT, _PANEL)
+        fill(self.panel, 432, 8, 40, 34, _PANEL)
+        text(self.panel, 444, 12, 20, 26, "X", _ACCENT, _PANEL)
 
         buttons = prompt.buttons[:8]
         rows = (len(buttons) + 1) // 2 if buttons else 0
@@ -64,6 +66,7 @@ class PromptOverlay:
             fill(self.panel, x, by, width, button_height, _BUTTON)
             text(self.panel, x + 4, by + 6, width - 8, 20, button.label, _TEXT, _BUTTON)
             self._buttons.append((x, by, width, button_height, button.command))
+        self._buttons.append((432, 8, 40, 34, "__dismiss__"))
 
         self.active = True
         self.revision = prompt.revision

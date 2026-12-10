@@ -188,6 +188,13 @@ class StateTests(unittest.TestCase):
         state.apply_status({"display_status": {"message": ""}})
         self.assertIsNone(state.messages.current)
 
+    def test_moonraker_connection_clears_disconnect(self):
+        state = PrinterState()
+        state.connection_lost("socket closed")
+        self.assertEqual(state.messages.current.severity, "warning")
+        state.connection_restored()
+        self.assertIsNone(state.messages.current)
+
     def test_klipper_shutdown_and_ready(self):
         state = PrinterState()
         state.apply_status(

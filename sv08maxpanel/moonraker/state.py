@@ -101,6 +101,15 @@ class PrinterState:
             if payload and not payload.startswith("action:"):
                 self.messages.info(payload, "Klipper")
 
+    def connection_lost(self, detail: str = "") -> None:
+        text = "Moonraker connection lost"
+        if detail:
+            text = f"{text}: {detail}"
+        self.messages.warning(text, "Moonraker")
+
+    def connection_restored(self) -> None:
+        self.messages.clear_source("Moonraker")
+
     def klippy_ready(self) -> None:
         self.klippy_state = "ready"
         self.messages.clear_source("Klipper")
@@ -113,7 +122,7 @@ class PrinterState:
     def klippy_disconnected(self) -> None:
         self.klippy_state = "disconnected"
         self.messages.warning(
-            "Moonraker lost the Klipper connection", "Connection"
+            "Moonraker lost the Klipper connection", "Klipper"
         )
 
     def apply_update_response(self, data: dict) -> None:
@@ -123,23 +132,33 @@ class PrinterState:
             self.messages.info(f"{application}: {message}", "Update")
 
     def apply_announcement_update(self, data: dict) -> None:
-        for entry in data.get("entries") or []:
-            if not isinstance(entry, dict) or entry.get("dismissed"):
-                continue
+        active = [
+            entry
+            for entry in data.get("entries") or []
+            if isinstance(entry, dict) and not entry.get("dismissed")
+        ]
+        if not active:
+            self.messages.clear_source("Announcement")
+        for entry in active:
             if entry.get("priority") == "high":
                 self.messages.warning(
                     str(entry.get("title") or "Moonraker announcement"),
                     "Announcement",
                 )
 
+    def clear_announcement(self) -> None:
+        self.messages.clear_source("Announcement")
+
     def apply_sudo_alert(self, data: dict) -> None:
         requested = bool(data.get("sudo_requested", False))
         messages = data.get("sudo_messages") or []
         text = "; ".join(str(item) for item in messages if item)
         if requested:
-            self.messages.error(text or "Moonraker requires sudo", "Moonraker")
-        elif text:
-            self.messages.info(text, "Moonraker")
+            self.messages.error(text or "Moonraker requires sudo", "Sudo")
+        else:
+            self.messages.clear_source("Sudo")
+            if text:
+                self.messages.info(text, "Sudo")
 
     def apply_cpu_throttled(self, data: dict) -> None:
         flags = [str(item) for item in data.get("flags") or [] if item]
@@ -218,6 +237,8 @@ class PrinterState:
                 old_state != "error" or self.message != old_message
             ):
                 self.messages.error(self.message or "Print error", "Print")
+            elif old_state == "error":
+                self.messages.clear_source("Print")
             elif self.message and self.message != old_message:
                 self.messages.warning(self.message, "Print")
             if "print_duration" in print_stats:

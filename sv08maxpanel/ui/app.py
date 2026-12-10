@@ -111,7 +111,10 @@ class App:
         if self.prompt_overlay.active:
             if isinstance(event, TouchEvent) and event.pressed:
                 command = self.prompt_overlay.handle_touch(event.x, event.y)
-                if command is not None:
+                if command == "__dismiss__":
+                    self.state.prompt.end()
+                    self._sync_overlays()
+                elif command is not None:
                     self.run_gcode(command)
                     self.state.prompt.end()
                     self._sync_overlays()

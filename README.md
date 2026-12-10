@@ -45,8 +45,15 @@ macros. Demon macros are supported but never required.
 
 - Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
   `RESPOND TYPE=error` failures from Demon and other macros.
+- Short info auto-dismisses. Warnings/errors and long info stay readable with
+  paging and an `OK` button; tapping anywhere on a dialog also returns.
+- Prompts have an `X` close button, so no screen can trap you; long prompts page
+  by tapping the text.
 - Print, webhook, connection, service, CPU-throttle, sudo, and update alerts use
-  a banner or dismissible warning/error dialog.
+  the same banner/dialog path.
+- Live state clears itself: reconnecting removes the disconnect warning, a
+  ready Klipper removes shutdown errors, and normal service/CPU/display values
+  clear their stale warnings.
 
 **Network info**
 
@@ -144,5 +151,5 @@ client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
 stock UI, including the printing dashboard, operate/fine-tune page, and filament
 load/unload page, Moonraker/Demon prompt overlays, and live Klipper/Moonraker
-messages. 71 unit tests. See
+messages. 76 unit tests. See
 `PLAN.md` for remaining milestones.

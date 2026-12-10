@@ -73,7 +73,7 @@ class MessageOverlay:
                 return False
         if not self.modal:
             return y >= 228
-        return False
+        return True
 
     def _draw_info(self, message: Message, lines: List[str]) -> None:
         fill(self.panel, 0, 228, 480, 44, _BG)
@@ -110,11 +110,11 @@ class MessageOverlay:
 
         self._buttons.clear()
         if len(self._pages) > 1:
-            self._button(8, 232, 110, 32, "BACK", "back")
+            self._button(8, 232, 110, 32, "PREV", "back")
             self._button(126, 232, 110, 32, "NEXT", "next")
-            self._button(340, 232, 132, 32, "DISMISS", "dismiss")
+            self._button(340, 232, 132, 32, "OK", "dismiss")
         else:
-            self._button(180, 232, 120, 32, "DISMISS", "dismiss")
+            self._button(180, 232, 120, 32, "OK", "dismiss")
         self.modal = True
 
     def _button(

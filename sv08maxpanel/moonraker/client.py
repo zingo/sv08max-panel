@@ -54,6 +54,7 @@ class MoonrakerClient:
                     self._ws = ws
                     backoff = 1.0
                     log.info("moonraker: connected to %s", self.url)
+                    self.state.connection_restored()
                     receive_task = asyncio.create_task(self._receive(ws))
                     try:
                         await self._subscribe(ws)
@@ -69,6 +70,7 @@ class MoonrakerClient:
                 raise
             except Exception as exc:
                 log.warning("moonraker: disconnected: %s", exc)
+                self.state.connection_lost(str(exc))
             finally:
                 self._ws = None
             await asyncio.sleep(backoff)
@@ -124,6 +126,8 @@ class MoonrakerClient:
                 params = message.get("params") or []
                 if params and isinstance(params[0], dict):
                     self.state.apply_announcement_update(params[0])
+            elif method == "notify_announcement_dismissed":
+                self.state.clear_announcement()
 
     async def _request(
         self, method: str, params: Optional[dict] = None, timeout: float = 10.0
