@@ -27,8 +27,11 @@ from ..screens.base import Screen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
 from ..screens.filament import FilamentScreen
+from ..screens.homing import HomingScreen
 from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
+from ..screens.move import MoveScreen
+from ..screens.move_error import MoveErrorScreen
 from ..screens.operate import OperateScreen
 from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
@@ -60,6 +63,9 @@ class App:
         self.fan = FanScreen(self.panel, state)
         self.printing = PrintingScreen(self.panel, state)
         self.operate = OperateScreen(self.panel, state)
+        self.move = MoveScreen(self.panel, state)
+        self.move_error = MoveErrorScreen(self.panel, state)
+        self.homing = HomingScreen(self.panel)
         self.filament = FilamentScreen()
         self.pause_tip = PauseTipScreen()
         self.stop_confirm = StopConfirmScreen()
@@ -73,6 +79,9 @@ class App:
                 self.fan,
                 self.printing,
                 self.operate,
+                self.move,
+                self.move_error,
+                self.homing,
                 self.filament,
                 self.pause_tip,
                 self.stop_confirm,
@@ -153,7 +162,9 @@ class App:
         elif isinstance(event, TextEvent):
             log.debug("panel text: %s", event.text)
         elif isinstance(event, TouchEvent):
-            if not event.valid():
+            if event.pressed and self._current_page == Page.HOMING:
+                self.show_page(Page.MOVE)
+            elif not event.valid():
                 log.debug("panel: ignoring out-of-range touch %s,%s", event.x, event.y)
 
     def _handle_component(self, event: ComponentEvent) -> None:
@@ -261,6 +272,17 @@ class App:
             self.state.messages.tick(time.monotonic())
             self._sync_overlays()
             if self._overlay_active():
+                continue
+            if self.state.move_error:
+                if self._current_page != Page.MOVE_ERROR:
+                    self.show_page(Page.MOVE_ERROR)
+                continue
+            if self._current_page == Page.HOMING:
+                if (
+                    time.monotonic() - self.move.homing_started >= 1.5
+                    and self.state.idle_state != "Printing"
+                ):
+                    self.show_page(Page.MOVE)
                 continue
             if self.state.klippy_state == "ready":
                 if self.state.print_state in ("printing", "paused") and self._current_page in (

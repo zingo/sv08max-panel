@@ -150,8 +150,8 @@ These also run for every pull request in GitHub Actions (Python 3.9 and 3.12).
 
 Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
-power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
-stock UI, including the printing dashboard, operate/fine-tune page, and filament
-load/unload page, Moonraker/Demon prompt overlays, and live Klipper/Moonraker
-messages. 79 unit tests. See
+power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
+switching back to the stock UI, including the printing dashboard,
+operate/fine-tune page, filament load/unload page, Moonraker/Demon prompt
+overlays, and live Klipper/Moonraker messages. 85 unit tests. See
 `PLAN.md` for remaining milestones.

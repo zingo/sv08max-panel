@@ -23,8 +23,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Treat Demon macros as optional: never require them. Prefer standard
   Klipper/Moonraker objects and feature-detect optional extras.
 - Status: **compatibility mode implemented** — serial/TJC, Moonraker
-  client/state, main page, temperature keypad, configured ranges, heater power,
-  Wi-Fi/IP popup, and fan/LED page; on-printer tested.
+  client/state, main page, temperature keypad, move/jog/homing, printing,
+  operate, filament, Wi-Fi/IP, fan/LED, and message overlays; on-printer tested.
 
 ### Supported hardware / scope
 
@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 79 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 85 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to

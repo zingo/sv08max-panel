@@ -1,0 +1,85 @@
+"""Compatibility-mode move page."""
+
+from __future__ import annotations
+
+import time
+
+from ..compat.sv08max.pages import MoveWidget, Page
+from ..moonraker.state import PrinterState
+from ..panel.serial import Panel
+from .base import BaseScreen, ScreenContext
+from .widgets import TftWriter
+
+_STEP_VALUES = (1, 5, 10, 50)
+_MOVE_SPEED = 7800
+
+
+class MoveScreen(BaseScreen):
+    page = Page.MOVE
+
+    def __init__(self, panel: Panel, state: PrinterState) -> None:
+        self.panel = panel
+        self.state = state
+        self.writer = TftWriter(panel)
+        self.step = 1
+        self.homing_started = 0.0
+
+    def reset(self) -> None:
+        self.writer.reset()
+
+    def update(self) -> None:
+        self.writer.text("t2", "OFF" if self.state.homed_axes else "ON")
+        self.writer.value("variable24", self.step)
+
+    def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
+        state = self.state
+        state.move_error = ""
+        if widget == 100:
+            ctx.show_page(Page.MAIN)
+            return True
+        if widget == 101:
+            return True
+        if widget in (0, 1, 2, 3):
+            self.step = _STEP_VALUES[widget]
+            self.writer.value("variable24", self.step)
+            return True
+        if widget in (4, 5, 6, 7, 8, 9):
+            axis, direction = _axis_move(widget)
+            amount = float(self.step)
+            if widget == MoveWidget.Z_MINUS:
+                amount = min(amount, max(0.0, state.position[2]))
+                if amount <= 0:
+                    return True
+            ctx.run_gcode(_relative_move(axis, direction * amount))
+            return True
+        if widget == MoveWidget.HOME_XY:
+            self.homing_started = time.monotonic()
+            ctx.run_gcode("G28 X\nG28 Y")
+            ctx.show_page(Page.HOMING)
+            return True
+        if widget == MoveWidget.HOME_Z:
+            self.homing_started = time.monotonic()
+            ctx.run_gcode("G28 Z")
+            ctx.show_page(Page.HOMING)
+            return True
+        if widget == MoveWidget.HOME_ALL:
+            self.homing_started = time.monotonic()
+            ctx.run_gcode("G28")
+            ctx.show_page(Page.HOMING)
+            return True
+        if widget == MoveWidget.UNLOCK:
+            ctx.run_gcode("M84")
+            return True
+        return False
+
+
+def _axis_move(widget: int) -> tuple[str, int]:
+    if widget in (MoveWidget.X_PLUS, MoveWidget.X_MINUS):
+        return "X", 1 if widget == MoveWidget.X_PLUS else -1
+    if widget in (MoveWidget.Y_PLUS, MoveWidget.Y_MINUS):
+        return "Y", 1 if widget == MoveWidget.Y_PLUS else -1
+    return "Z", 1 if widget == MoveWidget.Z_PLUS else -1
+
+
+def _relative_move(axis: str, amount: float) -> str:
+    return f"G91\nG1 {axis}{amount:+g} F{_MOVE_SPEED}\nG90"

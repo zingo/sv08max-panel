@@ -65,6 +65,12 @@ class MainScreen:
                 control.label,
             )
             return True
+        if widget == MainWidget.MENU_MAIN:
+            ctx.show_page(Page.MAIN)
+            return True
+        if widget == MainWidget.MENU_TOOLS:
+            ctx.show_page(Page.MOVE)
+            return True
         if widget == MainWidget.LED:
             ctx.show_page(Page.FAN_LED)
             return True
