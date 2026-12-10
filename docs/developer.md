@@ -12,31 +12,22 @@
 
 ## Page-by-page compatibility workflow
 
-Start with the generated page maps in `tft-pages/html/index.html`.
+This is the high-level process; concrete tool commands are below.
 
 For each page:
 
-1. Inspect the fields, buttons, hotspots, and geometry.
-2. Run the stock UI, press one control at a time, and note what updates or
-   which page it opens.
-3. Record the Moonraker/Klipper data and the navigation target.
-4. Run our app with `sudo tools/test-panel.sh` and watch
-   `tail -f /tmp/sv08maxpanel.log`. Each button press logs an event such as
-   `panel: component ... page=21 widget=3`; use that page/widget ID to map the
-   button.
-5. Match the HTML object name to the live hardware with
-   `sudo tools/probe-page.sh 21 --name <object-name>` or
-   `--text-ids text10,text11`. The probe returns the live `id`, geometry,
-   text/value, and related attributes.
-6. If the HTML map is unclear, use
-   `nxwright tft-listing /path/to/printer.tft` for object names and event code,
-   and the vendor source for page/widget enums.
-7. Implement the page in `sv08maxpanel/screens/<page>.py` and verify object
-   names/button IDs with `tools/probe-page.sh`.
+1. Inspect the page map or stock UI for text fields, values, progress bars,
+   buttons, hotspots, and layout.
+2. Press one stock control at a time and note what updates or which page opens.
+3. Record the Moonraker/Klipper data needed and the navigation destination.
+4. Run our app, press the same control, and check the log for its page/widget
+   event so the button can be mapped.
+5. Implement the page in `sv08maxpanel/screens/<page>.py` and verify the live
+   object names/IDs against the screen.
+6. Repeat page by page rather than rebuilding the whole UI at once.
 
-Repeat page by page instead of rebuilding the whole UI at once. Don't copy the
-stock app 100%: reuse its flow, map the data correctly, improve the UX where
-useful, and keep the stock screen as fallback.
+Don't copy the stock app 100%: reuse its flow, map the data correctly, improve
+the UX where useful, and keep the stock screen as fallback.
 
 ## Get the correct screen firmware first
 
