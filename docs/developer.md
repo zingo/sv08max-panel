@@ -19,12 +19,13 @@ size:   10,322,620 bytes
 sha256: 7574eaacd461afe878dd750e58c7388af6c5a6a776ba9cd6121d08ff7f5c37a6
 ```
 
-Keep it in `/tmp` or another local folder; do **not** commit it. Then render:
+Keep it in a local folder such as
+`~/Projects/3dprint/SV08_Max/tft-pages/tft/`; do **not** commit it. Then render:
 
 ```bash
 python3 tools/tft-page-html.py \
-  "/path/to/SV08 MAX screen firmware klipper-1.0.8.tft" \
-  10 -o /tmp/page10.html
+  "$HOME/Projects/3dprint/SV08_Max/tft-pages/tft/SV08 MAX screen firmware klipper-1.0.8.tft" \
+  10 -o "$HOME/Projects/3dprint/SV08_Max/tft-pages/html/page10.html"
 ```
 
 The 2.2.0 `.deb` update package contains an older `众创klipper.tft` that does not
@@ -64,15 +65,16 @@ python3 tools/tft-page-html.py "/path/to/SV08 MAX screen firmware klipper-1.0.8.
 That writes `source/`, `html/`, and `listings/` under the output folder. Keep
 the output outside the repository; it contains vendor-derived assets.
 
-The script decompiles into a temporary folder, reads the page TOML, builds an
-object map, and calls `tools/render-page.py --background ...`. Add
-`--source-dir /tmp/tft-src` to keep the decompiled source for inspection.
+The script reads the page TOML, builds an object map, and calls
+`tools/render-page.py --background ...`. For single-page renders it uses a
+temporary decompile directory unless `--source-dir <dir>` is supplied; the
+`--all` mode keeps `source/`, `html/`, and `listings/` together.
 
 Useful commands from nxwright:
 
 ```bash
 nxwright tft-listing /path/to/printer.tft      # page/object names and code
-nxwright decompile /path/to/printer.tft /tmp/tft-src
+nxwright decompile /path/to/printer.tft ~/Projects/3dprint/SV08_Max/tft-pages/source
 ```
 
 `tft-listing` is best for object names and event code; page geometry/backgrounds
@@ -119,6 +121,16 @@ For each page:
 Repeat page by page instead of rebuilding the whole UI at once. Don't copy the
 stock app 100%: reuse its flow, map the data correctly, improve the UX where
 useful, and keep the stock screen as fallback.
+
+## Engineering principles
+
+- **KISS:** keep changes and PRs small, direct, and easy to review. Avoid
+  speculative abstractions and unnecessary dependencies.
+- **Good design:** clear module boundaries, small screens/helpers, explicit data
+  flow, and tests for behaviour.
+- **Resource-aware:** this runs on the printer. Avoid busy loops, excessive
+  polling, large dependencies, noisy logs, and repeated allocations. Prefer
+  event-driven or low-frequency updates where practical.
 
 ## Licensing and vendor files
 
