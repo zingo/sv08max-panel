@@ -167,6 +167,58 @@ class StateTests(unittest.TestCase):
         self.assertEqual(clamp_temperature(350, state.temp_ranges, "extruder"), 310)
         self.assertEqual(clamp_temperature(-5, state.temp_ranges, "extruder"), 0)
 
+    def test_gcode_response_messages(self):
+        state = PrinterState()
+        state.apply_gcode_response("// action:prompt_button_group_start")
+        self.assertIsNone(state.messages.current)
+        state.apply_gcode_response("!! heater error")
+        self.assertEqual(state.messages.current.severity, "error")
+        self.assertEqual(state.messages.current.text, "heater error")
+
+    def test_success_respond_error_is_info(self):
+        state = PrinterState()
+        state.apply_gcode_response("!! ✅ NEVERMORE FAN ENABLED!")
+        self.assertEqual(state.messages.current.severity, "info")
+
+    def test_display_message_is_shown_and_cleared(self):
+        state = PrinterState()
+        state.apply_status({"display_status": {"message": "Heating"}})
+        self.assertEqual(state.messages.current.text, "Heating")
+        self.assertEqual(state.messages.current.source, "Display")
+        state.apply_status({"display_status": {"message": ""}})
+        self.assertIsNone(state.messages.current)
+
+    def test_moonraker_connection_clears_disconnect(self):
+        state = PrinterState()
+        state.connection_lost("socket closed")
+        self.assertEqual(state.messages.current.severity, "warning")
+        state.connection_restored()
+        self.assertIsNone(state.messages.current)
+
+    def test_klipper_shutdown_and_ready(self):
+        state = PrinterState()
+        state.apply_status(
+            {"webhooks": {"state": "shutdown", "state_message": "MCU error"}}
+        )
+        self.assertEqual(state.messages.current.severity, "error")
+        state.klippy_ready()
+        self.assertIsNone(state.messages.current)
+
+    def test_print_error_message(self):
+        state = PrinterState()
+        state.apply_status(
+            {"print_stats": {"state": "error", "message": "Bed lost heat"}}
+        )
+        self.assertEqual(state.messages.current.severity, "error")
+        self.assertEqual(state.messages.current.source, "Print")
+
+    def test_cpu_throttle_warning(self):
+        state = PrinterState()
+        state.apply_cpu_throttled({"flags": ["Under-Voltage Detected"]})
+        self.assertEqual(state.messages.current.severity, "warning")
+        state.apply_cpu_throttled({"flags": []})
+        self.assertIsNone(state.messages.current)
+
     def test_progress_clamped(self):
         state = PrinterState()
         state.apply_status({"display_status": {"progress": 1.5}})

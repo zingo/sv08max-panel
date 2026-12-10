@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from ..messages import MessageCenter
 from ..prompt import Prompt, apply_prompt_line
 
 
@@ -35,6 +36,8 @@ class PrinterState:
     z_offset: float = 0.0
     has_demon: bool = False
     prompt: Prompt = field(default_factory=Prompt)
+    messages: MessageCenter = field(default_factory=MessageCenter)
+    display_message: str = ""
     total_duration: float = 0.0
     filament_used: float = 0.0
     is_paused: bool = False
@@ -79,7 +82,102 @@ class PrinterState:
                 self.temp_ranges[key] = (low, high)
 
     def apply_gcode_response(self, message: str) -> None:
-        apply_prompt_line(self.prompt, message)
+        if apply_prompt_line(self.prompt, message):
+            return
+        line = message.strip()
+        if line.startswith("!!"):
+            payload = line[2:].strip()
+            severity = _response_severity(payload)
+            if severity == "info":
+                self.messages.info(payload, "Klipper")
+            elif severity == "error":
+                self.messages.error(payload, "Klipper")
+            else:
+                self.messages.warning(payload, "Klipper")
+        elif line.startswith("echo:"):
+            self.messages.info(line[5:].strip(), "Klipper")
+        elif line.startswith("//"):
+            payload = line[2:].strip()
+            if payload and not payload.startswith("action:"):
+                self.messages.info(payload, "Klipper")
+
+    def connection_lost(self, detail: str = "") -> None:
+        text = "Moonraker connection lost"
+        if detail:
+            text = f"{text}: {detail}"
+        self.messages.warning(text, "Moonraker")
+
+    def connection_restored(self) -> None:
+        self.messages.clear_source("Moonraker")
+
+    def klippy_ready(self) -> None:
+        self.klippy_state = "ready"
+        self.messages.clear_source("Klipper")
+        self.messages.clear_source("Connection")
+
+    def klippy_shutdown(self) -> None:
+        self.klippy_state = "shutdown"
+        self.messages.error("Klipper shutdown", "Klipper")
+
+    def klippy_disconnected(self) -> None:
+        self.klippy_state = "disconnected"
+        self.messages.warning(
+            "Moonraker lost the Klipper connection", "Klipper"
+        )
+
+    def apply_update_response(self, data: dict) -> None:
+        message = str(data.get("message") or "").strip()
+        application = str(data.get("application") or "Update")
+        if message:
+            self.messages.info(f"{application}: {message}", "Update")
+
+    def apply_announcement_update(self, data: dict) -> None:
+        active = [
+            entry
+            for entry in data.get("entries") or []
+            if isinstance(entry, dict) and not entry.get("dismissed")
+        ]
+        if not active:
+            self.messages.clear_source("Announcement")
+        for entry in active:
+            if entry.get("priority") == "high":
+                self.messages.warning(
+                    str(entry.get("title") or "Moonraker announcement"),
+                    "Announcement",
+                )
+
+    def clear_announcement(self) -> None:
+        self.messages.clear_source("Announcement")
+
+    def apply_sudo_alert(self, data: dict) -> None:
+        requested = bool(data.get("sudo_requested", False))
+        messages = data.get("sudo_messages") or []
+        text = "; ".join(str(item) for item in messages if item)
+        if requested:
+            self.messages.error(text or "Moonraker requires sudo", "Sudo")
+        else:
+            self.messages.clear_source("Sudo")
+            if text:
+                self.messages.info(text, "Sudo")
+
+    def apply_cpu_throttled(self, data: dict) -> None:
+        flags = [str(item) for item in data.get("flags") or [] if item]
+        if flags:
+            self.messages.warning(", ".join(flags), "CPU")
+        else:
+            self.messages.clear_source("CPU")
+
+    def apply_service_state(self, data: dict) -> None:
+        for name, state in data.items():
+            if not isinstance(state, dict):
+                continue
+            active = str(state.get("active_state", ""))
+            source = f"Service {name}"
+            if active in ("active", "activating"):
+                self.messages.clear_source(source)
+            elif active:
+                detailed = f"{name}: {active}/{state.get('sub_state', '')}".strip("/")
+                self.messages.warning(detailed, source)
 
     def apply_status(self, status: dict) -> None:
         extruder = status.get("extruder")
@@ -106,8 +204,15 @@ class PrinterState:
 
         webhooks = status.get("webhooks")
         if isinstance(webhooks, dict):
+            old_state = self.klippy_state
             self.klippy_state = str(webhooks.get("state", self.klippy_state))
             self.state_message = str(webhooks.get("state_message", ""))
+            if self.klippy_state in ("shutdown", "error"):
+                self.messages.error(
+                    self.state_message or f"Klipper {self.klippy_state}", "Klipper"
+                )
+            elif self.klippy_state == "ready" and old_state in ("shutdown", "error"):
+                self.messages.clear_source("Klipper")
 
         gcode_move = status.get("gcode_move")
         if isinstance(gcode_move, dict):
@@ -123,9 +228,19 @@ class PrinterState:
 
         print_stats = status.get("print_stats")
         if isinstance(print_stats, dict):
+            old_state = self.print_state
+            old_message = self.message
             self.print_state = str(print_stats.get("state", self.print_state))
             self.filename = str(print_stats.get("filename", self.filename))
             self.message = str(print_stats.get("message", self.message))
+            if self.print_state == "error" and (
+                old_state != "error" or self.message != old_message
+            ):
+                self.messages.error(self.message or "Print error", "Print")
+            elif old_state == "error":
+                self.messages.clear_source("Print")
+            elif self.message and self.message != old_message:
+                self.messages.warning(self.message, "Print")
             if "print_duration" in print_stats:
                 self.print_duration = _number(print_stats["print_duration"])
             if "total_duration" in print_stats:
@@ -142,11 +257,22 @@ class PrinterState:
             self.idle_state = str(idle.get("state", self.idle_state))
 
         display = status.get("display_status")
-        if isinstance(display, dict) and "progress" in display:
-            try:
-                self.progress = max(0.0, min(100.0, float(display["progress"]) * 100.0))
-            except (TypeError, ValueError):
-                pass
+        if isinstance(display, dict):
+            if "message" in display:
+                display_message = str(display.get("message") or "")
+                if display_message != self.display_message:
+                    self.display_message = display_message
+                    if display_message:
+                        self.messages.info(display_message, "Display")
+                    else:
+                        self.messages.clear_source("Display")
+            if "progress" in display:
+                try:
+                    self.progress = max(
+                        0.0, min(100.0, float(display["progress"]) * 100.0)
+                    )
+                except (TypeError, ValueError):
+                    pass
 
         if self.fake_print:
             self.print_state = "paused" if self.fake_paused else "printing"
@@ -156,6 +282,30 @@ class PrinterState:
             self.total_duration = 300.0
             self.print_speed = 600.0
             self.is_paused = self.fake_paused
+
+
+def _response_severity(text: str) -> str:
+    lowered = text.lower()
+    if any(mark in text for mark in ("✅", "✔", "OK:", "PASSED", "finished!")):
+        return "info"
+    if any(
+        word in lowered
+        for word in (
+            "error",
+            "failed",
+            "failure",
+            "fault",
+            "shutdown",
+            "thermal",
+            "out of range",
+            "unknown command",
+            "cannot",
+            "unable",
+            "not found",
+        )
+    ):
+        return "error"
+    return "warning"
 
 
 def _led_on(color_data: object) -> bool:
