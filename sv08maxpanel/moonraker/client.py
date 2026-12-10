@@ -94,6 +94,10 @@ class MoonrakerClient:
                 params = message.get("params") or []
                 if params and isinstance(params[0], dict):
                     self.state.apply_status(params[0])
+            elif method == "notify_gcode_response":
+                params = message.get("params") or []
+                if params and isinstance(params[0], str):
+                    self.state.apply_gcode_response(params[0])
 
     async def _request(
         self, method: str, params: Optional[dict] = None, timeout: float = 10.0

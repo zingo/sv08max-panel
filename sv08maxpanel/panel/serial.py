@@ -50,6 +50,7 @@ class Panel:
             try:
                 with self._lock:
                     ser.write(raw("bkcmd=0"))
+                    ser.write(raw("sendxy=1"))
                 while not self._stop.is_set():
                     chunk = ser.read(256)
                     if not chunk:

@@ -128,5 +128,5 @@ Compatibility mode v1 is working on the printer: serial/TJC protocol, Moonraker
 client/state, stock main page, temperature keypad with configured ranges, heater
 power display, Wi-Fi/IP popup, fan/LED page, and safe switching back to the
 stock UI, including the printing dashboard, operate/fine-tune page, and filament
-load/unload page. 57 unit tests. See
+load/unload page, and Moonraker/Demon prompt overlays. 59 unit tests. See
 `PLAN.md` for remaining milestones.

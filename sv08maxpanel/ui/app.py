@@ -33,6 +33,7 @@ from ..screens.pause_tip import PauseTipScreen
 from ..screens.printing import PrintingScreen
 from ..screens.stop_confirm import StopConfirmScreen
 from ..screens.wifi import WifiScreen
+from .prompt_overlay import PromptOverlay
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ class App:
         self.panel = Panel(config.panel.port, config.panel.baud, self.events)
         self.moonraker = MoonrakerClient(config.moonraker.websocket, state)
         self.main = MainScreen(self.panel, state, config.ui)
+        self.prompt_overlay = PromptOverlay(self.panel)
         self.wifi = WifiScreen(self.panel)
         self.fan = FanScreen(self.panel, state)
         self.printing = PrintingScreen(self.panel, state)
@@ -104,6 +106,16 @@ class App:
             self._handle_event(event)
 
     def _handle_event(self, event: object) -> None:
+        if self.prompt_overlay.active:
+            if isinstance(event, TouchEvent) and event.pressed:
+                command = self.prompt_overlay.handle_touch(event.x, event.y)
+                if command is not None:
+                    self.run_gcode(command)
+                    self.state.prompt.end()
+                    self._sync_prompt()
+                return
+            if not isinstance(event, TouchEvent):
+                return
         if isinstance(event, ComponentEvent):
             log.debug(
                 "panel: component %s page=%s widget=%s pressed=%s",
@@ -231,6 +243,7 @@ class App:
     async def _refresh_loop(self) -> None:
         while True:
             await asyncio.sleep(0.5)
+            self._sync_prompt()
             if self.state.klippy_state == "ready":
                 if self.state.print_state in ("printing", "paused") and self._current_page in (
                     None,
@@ -256,6 +269,21 @@ class App:
             else:
                 if self._current_page in (None, Page.MAIN, Page.STARTING):
                     self.show_page(Page.STARTING)
+
+    def _sync_prompt(self) -> None:
+        prompt = self.state.prompt
+        if prompt.visible:
+            if (
+                not self.prompt_overlay.active
+                or self.prompt_overlay.revision != prompt.revision
+            ):
+                self.prompt_overlay.draw(prompt)
+        elif self.prompt_overlay.active:
+            self.prompt_overlay.clear()
+            if self._current_page is not None:
+                current = self._current_page
+                self._current_page = None
+                self.show_page(current)
 
     async def _animation_loop(self) -> None:
         while True:
