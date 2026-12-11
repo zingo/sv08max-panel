@@ -120,6 +120,28 @@ The script reads the page TOML, builds an object map, and calls
 temporary decompile directory unless `--source-dir <dir>` is supplied; the
 `--all` mode keeps `source/`, `html/`, and `listings/` together.
 
+**Preferred TFT review browser:** use the repo tool with the TFT as an
+argument:
+
+```bash
+python3 tools/tft-page-html.py /path/to/printer.tft --all -o /path/to/output
+```
+
+This generates page maps plus a picture gallery, animations, fonts, app
+metadata, and the TFT listing. Page maps mark picture-state buttons with orange
+dashed `IMG` boxes: hover previews `picc2`, click toggles it, and the table below
+lists all `picc`/`picc2` states plus full-page variants with object boxes.
+
+After the first decompile, reuse the existing source without nxwright:
+
+```bash
+python3 tools/tft-page-html.py /path/to/printer.tft --all   --reuse-source --source-dir /path/to/output/source -o /path/to/output
+```
+
+The TFT filename is an argument; nothing is hardcoded to the bundled SV08 Max
+1.0.8 file.
+
+
 Useful commands from nxwright:
 
 ```bash

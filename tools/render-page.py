@@ -60,11 +60,72 @@ def _background_uri(path: Path | None) -> str:
     return f"data:{media};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
+def _picture_href(pictures_url: str, value: object) -> str:
+    return f"{pictures_url.rstrip('/')}/{html.escape(str(value))}.png"
+
+
+def _state_image(
+    name: str,
+    attrs: dict[str, Any],
+    pictures_url: str,
+    picture_key: str,
+    css_class: str,
+    clip_id: str,
+) -> list[str]:
+    picture = attrs.get(picture_key)
+    x = _num(attrs, "x")
+    y = _num(attrs, "y")
+    w = _num(attrs, "w")
+    h = _num(attrs, "h")
+    if not picture or x is None or y is None or w is None or h is None:
+        return []
+    return [
+        f'<g class="{css_class}">',
+        f'<image href="{_picture_href(pictures_url, picture)}" '
+        f'x="0" y="0" width="480" height="272" clip-path="url(#{clip_id})"/>',
+        "</g>",
+    ]
+
+
+def _state_overlay(
+    name: str,
+    attrs: dict[str, Any],
+    pictures_url: str,
+    clip_id: str,
+) -> list[str]:
+    x = _num(attrs, "x")
+    y = _num(attrs, "y")
+    w = _num(attrs, "w")
+    h = _num(attrs, "h")
+    if x is None or y is None or w is None or h is None:
+        return []
+    picc = attrs.get("picc")
+    picc2 = attrs.get("picc2")
+    if not picc and not picc2:
+        return []
+    label = f"{name}: picc={picc or '-'}, picc2={picc2 or '-'}"
+    parts = [
+        f'<clipPath id="{clip_id}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>',
+        '<g class="state">',
+        f'<title>{_esc(label)}</title>',
+    ]
+    parts.extend(_state_image(name, attrs, pictures_url, "picc", "normal", clip_id))
+    parts.extend(_state_image(name, attrs, pictures_url, "picc2", "alternate", clip_id))
+    parts.append(
+        f'<rect class="hit" x="{x}" y="{y}" width="{w}" height="{h}" '
+        'fill="transparent" pointer-events="all"/>'
+    )
+    parts.append("</g>")
+    return parts
+
+
 def render_svg(
     data: dict[str, Any],
     width: int = 480,
     height: int = 272,
     background: Path | None = None,
+    pictures_url: str = "",
+    background_url: str = "",
 ) -> str:
     objects = data.get("objects", {})
     parts = [
@@ -72,7 +133,11 @@ def render_svg(
         f'width="{width * 2}" height="{height * 2}">',
     ]
     background_uri = _background_uri(background)
-    if background_uri:
+    if background_url:
+        parts.append(
+            f'<image href="{background_url}" x="0" y="0" width="{width}" height="{height}"/>'
+        )
+    elif background_uri:
         parts.append(
             f'<image href="{background_uri}" x="0" y="0" width="{width}" height="{height}"/>'
         )
@@ -84,6 +149,15 @@ def render_svg(
     for gy in range(0, height, 50):
         parts.append(f'<line x1="0" y1="{gy}" x2="{width}" y2="{gy}"/>')
     parts.append("</g>")
+
+    if pictures_url:
+        for name, attrs in sorted(objects.items()):
+            if isinstance(attrs, dict):
+                parts.extend(
+                    _state_overlay(
+                        name, attrs, pictures_url, f"clip-{html.escape(name)}"
+                    )
+                )
 
     skipped: list[str] = []
     for name, attrs in sorted(objects.items()):
@@ -100,16 +174,21 @@ def render_svg(
             skipped.append(name)
             continue
         color = _color(name)
+        has_states = bool(attrs.get("picc") or attrs.get("picc2"))
+        stroke = "#f59e0b" if has_states else color
+        dash = ' stroke-dasharray="4 2"' if has_states else ""
         ident = attrs.get("id")
         detail = _label(attrs)
-        parts.append("<g>")
+        parts.append('<g class="map-object" pointer-events="none">')
         parts.append(
             f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" '
-            f'fill="{color}" fill-opacity="0.18" stroke="{color}" stroke-width="1"/>'
+            f'fill="{stroke}" fill-opacity="0.18" stroke="{stroke}" '
+            f'stroke-width="1"{dash}/>'
         )
         parts.append(
-            f'<text x="{x + 2}" y="{y + 9}" fill="{color}" font-size="7" '
-            f'font-family="monospace">{_esc(name)}</text>'
+            f'<text x="{x + 2}" y="{y + 9}" fill="{stroke}" font-size="7" '
+            f'font-family="monospace">{_esc(name)}'
+            f'{" IMG" if has_states else ""}</text>'
         )
         if ident is not None:
             parts.append(
@@ -136,9 +215,49 @@ def render_html(
     width: int = 480,
     height: int = 272,
     background: Path | None = None,
+    pictures_url: str = "",
 ) -> str:
     page = data.get("page", "?")
-    svg = render_svg(data, width, height, background)
+    svg = render_svg(data, width, height, background, pictures_url)
+    states = []
+    variants = set()
+    for name, attrs in sorted(data.get("objects", {}).items()):
+        if not isinstance(attrs, dict):
+            continue
+        if "picc" not in attrs and "picc2" not in attrs:
+            continue
+        states.append(
+            f"<li><strong>{_esc(name)}</strong>: "
+            f"picc={_esc(attrs.get('picc', '-'))}, "
+            f"picc2={_esc(attrs.get('picc2', '-'))}</li>"
+        )
+        for key in ("picc", "picc2"):
+            picture = attrs.get(key)
+            if picture:
+                variants.add(str(picture))
+    variant_html = ""
+    if pictures_url and variants:
+        figures = []
+        for picture in sorted(variants):
+            variant_svg = render_svg(
+                data, background_url=_picture_href(pictures_url, picture)
+            )
+            figures.append(
+                '<figure style="margin:0 0 20px">'
+                f'<figcaption><strong>{_esc(picture)}</strong></figcaption>'
+                f'<a href="{_picture_href(pictures_url, picture)}">{variant_svg}</a>'
+                '</figure>'
+            )
+        variant_html = (
+            "<h2>Picture variants</h2>"
+            "<p>Full page as stored for each picture used by this page.</p>"
+            + "".join(figures)
+        )
+    state_list = (
+        "<h2>Picture states</h2><ul>" + "".join(states) + "</ul>"
+        if states
+        else "<p>No component picture states.</p>"
+    ) + variant_html
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>Page {_esc(page)} map</title>
 <style>
@@ -146,11 +265,26 @@ body {{ margin: 24px; background: #0b1120; color: #e5e7eb; font-family: sans-ser
 h1 {{ font-size: 20px; }}
 svg {{ border: 1px solid #374151; max-width: 100%; height: auto; }}
 .legend {{ color: #9ca3af; font-size: 13px; }}
+.state {{ cursor: pointer; }}
+.state .alternate {{ display: none; }}
+.state:hover .normal, .state.selected .normal {{ display: none; }}
+.state:hover .alternate, .state.selected .alternate {{ display: block; }}
 </style></head><body>
 <h1>Page {_esc(page)} — object map</h1>
-<p class="legend">Hover a box for its full attributes. Box colors: buttons blue, text green,
-numbers orange, sliders purple, bars cyan.</p>
+<p class="legend">Hover a box for its full attributes. Blue/green/orange/purple/cyan
+boxes are normal components; orange dashed “IMG” boxes have picture states —
+hover to preview the alternate picture, click to toggle it. State names are
+listed below.</p>
 {svg}
+{state_list}
+<script>
+document.querySelectorAll('.state').forEach(function (group) {{
+  group.addEventListener('click', function (event) {{
+    event.preventDefault();
+    group.classList.toggle('selected');
+  }});
+}});
+</script>
 </body></html>
 """
 
@@ -215,6 +349,7 @@ def main() -> int:
     parser.add_argument("--height", type=int, default=272)
     parser.add_argument("--svg", action="store_true", help="write standalone SVG")
     parser.add_argument("--background", type=Path, help="background PNG/JPEG")
+    parser.add_argument("--pictures-url", default="")
     parser.add_argument("--ascii", action="store_true", help="render an ASCII map")
     parser.add_argument("--cols", type=int, default=120)
     args = parser.parse_args()
@@ -229,10 +364,14 @@ def main() -> int:
             print(output)
         return 0
     if args.svg:
-        output = render_svg(data, args.width, args.height, args.background)
+        output = render_svg(
+            data, args.width, args.height, args.background, args.pictures_url
+        )
         suffix = ".svg"
     else:
-        output = render_html(data, args.width, args.height, args.background)
+        output = render_html(
+            data, args.width, args.height, args.background, args.pictures_url
+        )
         suffix = ".html"
     if args.output:
         args.output.write_text(output, encoding="utf-8")
