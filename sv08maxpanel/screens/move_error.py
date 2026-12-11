@@ -28,4 +28,10 @@ class MoveErrorScreen(BaseScreen):
             self.state.move_error = ""
             ctx.show_page(Page.MOVE)
             return True
+        if widget == MoveErrorWidget.RESTART:
+            self.state.move_error = ""
+            self.state.klippy_state = "startup"
+            ctx.run_gcode("FIRMWARE_RESTART")
+            ctx.show_page(Page.STARTING)
+            return True
         return False

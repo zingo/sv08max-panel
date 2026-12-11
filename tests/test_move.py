@@ -81,6 +81,15 @@ class MoveTests(unittest.TestCase):
         )
         self.assertEqual(self.ctx.pages, [Page.HOMING, Page.HOMING, Page.HOMING])
 
+    def test_move_error_restart_firmware(self):
+        self.state.move_error = "Move out of range"
+        screen = MoveErrorScreen(self.panel, self.state)
+        self.assertTrue(screen.handle_component(1, self.ctx))
+        self.assertEqual(self.ctx.gcode, ["FIRMWARE_RESTART"])
+        self.assertEqual(self.ctx.pages, [Page.STARTING])
+        self.assertEqual(self.state.move_error, "")
+        self.assertEqual(self.state.klippy_state, "startup")
+
     def test_move_error_back(self):
         self.state.move_error = "Move out of range"
         screen = MoveErrorScreen(self.panel, self.state)
