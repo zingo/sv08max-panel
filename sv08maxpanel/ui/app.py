@@ -26,7 +26,7 @@ from ..panel.serial import Panel
 from ..screens.base import Screen
 from ..screens.chamber_tip import ChamberTipScreen
 from ..screens.fan import FanScreen
-from ..screens.filament import FilamentScreen
+from ..screens.filament import FilamentScreen, FilamentToolsScreen
 from ..screens.homing import HomingScreen
 from ..screens.keypad import KeypadScreen
 from ..screens.main import MainScreen
@@ -66,7 +66,8 @@ class App:
         self.move = MoveScreen(self.panel, state)
         self.move_error = MoveErrorScreen(self.panel, state)
         self.homing = HomingScreen(self.panel)
-        self.filament = FilamentScreen()
+        self.filament = FilamentScreen(self.panel, state)
+        self.filament_tools = FilamentToolsScreen(self.panel, state)
         self.pause_tip = PauseTipScreen()
         self.stop_confirm = StopConfirmScreen()
         self.keypad = KeypadScreen()
@@ -83,6 +84,7 @@ class App:
                 self.move_error,
                 self.homing,
                 self.filament,
+                self.filament_tools,
                 self.pause_tip,
                 self.stop_confirm,
                 self.keypad,

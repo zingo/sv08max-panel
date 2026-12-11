@@ -725,6 +725,11 @@ implemented, including relative jog, home, motor release, and Z clamping.
 
 ### Saved backlog / later
 
+- **Filament flow:** current implementation uses `LOAD_FILAMENT` and
+  `UNLOAD_FILAMENT` directly; `BUFFER_LONG_UNLOAD_FILAMENT` is exposed only when
+  its buffer stepper is detected. TODO: evaluate whether this is good enough or
+  port the stock multi-step filament state machine.
+
 - `exp0` on page 21 is an external-picture placeholder. First use it for the
   stock print-file thumbnail (`.thumbs`/metadata), then optionally a camera
   snapshot every 30 s.

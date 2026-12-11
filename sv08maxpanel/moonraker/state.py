@@ -38,6 +38,7 @@ class PrinterState:
     homed_axes: str = ""
     move_error: str = ""
     has_demon: bool = False
+    has_long_unload: bool = False
     prompt: Prompt = field(default_factory=Prompt)
     messages: MessageCenter = field(default_factory=MessageCenter)
     display_message: str = ""

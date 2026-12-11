@@ -41,6 +41,16 @@ macros. Demon macros are supported but never required.
   filament temperature selection — so new macro prompts work without hardcoding
   them in the app.
 
+**Filament (temporary limitation)**
+
+- Only these three commands are supported for now: `LOAD_FILAMENT`,
+  `UNLOAD_FILAMENT`, and `BUFFER_LONG_UNLOAD_FILAMENT`.
+- Long unload is allowed only when `buffer_stepper filament_buffer` and its macro
+  are detected; otherwise pressing it shows a message and sends nothing.
+- The stock multi-step filament state machine is not implemented yet.
+- **TODO:** decide whether the direct macro flow is good enough or port the
+  stock filament state machine.
+
 **Live Klipper/Moonraker messages**
 
 - Shows `M117`/`SET_DISPLAY_TEXT` status text, `M118`/`RESPOND` info, and
@@ -153,5 +163,5 @@ client/state, stock main page, temperature keypad with configured ranges, heater
 power display, move/jog/homing page, Wi-Fi/IP popup, fan/LED page, and safe
 switching back to the stock UI, including the printing dashboard,
 operate/fine-tune page, filament load/unload page, Moonraker/Demon prompt
-overlays, and live Klipper/Moonraker messages. 88 unit tests. See
+overlays, and live Klipper/Moonraker messages. 91 unit tests. See
 `PLAN.md` for remaining milestones.

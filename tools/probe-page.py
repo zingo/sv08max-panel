@@ -104,7 +104,7 @@ def main() -> int:
         "txt", "val", "id", "picc", "picc2", "x", "y", "w", "h", "vis", "tsw"
     ]
     prefixes = args.prefix or [
-        "t", "n", "b", "j", "h", "s", "q", "m", "x", "y", "sw"
+        "t", "n", "b", "button", "j", "h", "s", "q", "m", "x", "y", "sw"
     ]
     text_ids = list(args.text_id)
     if args.text_ids:
