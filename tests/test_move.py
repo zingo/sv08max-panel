@@ -3,6 +3,7 @@ import unittest
 from sv08maxpanel.compat.sv08max.pages import MainWidget, MoveWidget, Page
 from sv08maxpanel.config import UiConfig
 from sv08maxpanel.moonraker.state import PrinterState
+from sv08maxpanel.screens.filament import FilamentToolsScreen
 from sv08maxpanel.screens.homing import HomingScreen
 from sv08maxpanel.screens.main import MainScreen
 from sv08maxpanel.screens.move import MoveScreen
@@ -83,6 +84,34 @@ class MoveTests(unittest.TestCase):
                 "G91\nG1 Z-5 F7800\nG90",
             ],
         )
+
+    def test_extruder_tab_opens_filament_page(self):
+        screen = MoveScreen(self.panel, self.state)
+        self.assertTrue(screen.handle_component(121, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.FILAMENT])
+
+    def test_filament_long_unload_requires_buffer(self):
+        self.state.has_long_unload = False
+        screen = FilamentToolsScreen(self.panel, self.state)
+        self.assertTrue(screen.handle_component(7, self.ctx))
+        self.assertEqual(self.ctx.gcode, [])
+        self.assertIn("Buffer disabled", self.state.messages.current.text)
+        self.state.has_long_unload = True
+        self.assertTrue(screen.handle_component(7, self.ctx))
+        self.assertEqual(self.ctx.gcode, ["BUFFER_LONG_UNLOAD_FILAMENT"])
+
+    def test_filament_tools_actions_and_navigation(self):
+        screen = FilamentToolsScreen()
+        self.assertTrue(screen.handle_component(5, self.ctx))
+        self.assertTrue(screen.handle_component(6, self.ctx))
+        self.assertTrue(screen.handle_component(7, self.ctx))
+        self.assertTrue(screen.handle_component(120, self.ctx))
+        self.assertTrue(screen.handle_component(100, self.ctx))
+        self.assertEqual(
+            self.ctx.gcode,
+            ["LOAD_FILAMENT", "UNLOAD_FILAMENT", "BUFFER_LONG_UNLOAD_FILAMENT"],
+        )
+        self.assertEqual(self.ctx.pages, [Page.MOVE, Page.MAIN])
 
     def test_home_and_unlock(self):
         screen = MoveScreen(self.panel, self.state)

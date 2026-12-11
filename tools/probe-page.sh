@@ -18,4 +18,5 @@ fi
 systemctl stop makerbase-client
 trap 'systemctl start makerbase-client >/dev/null 2>&1 || true' EXIT INT TERM HUP
 
-"$PYTHON" "$REPO_DIR/tools/probe-page.py" "$@"
+MAX_INDEX="${MAX_INDEX:-200}"
+"$PYTHON" "$REPO_DIR/tools/probe-page.py" --max-index "$MAX_INDEX" "$@"

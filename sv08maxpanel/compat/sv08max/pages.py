@@ -19,6 +19,7 @@ class Page(IntEnum):
     IF_STOP = 32
     PRINT_FILAMENT = 78
     PAUSE_TIP = 84
+    FILAMENT = 40
     MOVE = 37
     MOVE_ERROR = 38
     HOMING = 39
@@ -58,6 +59,15 @@ class ChamberTipWidget(IntEnum):
     YES = 0
 
 
+class FilamentToolsWidget(IntEnum):
+    MENU_MAIN = 100
+    MENU_MOVE = 120
+    MENU_FILAMENT = 121
+    EXTRUDE = 5
+    RETRACT = 6
+    LONG_RETRACT = 7
+
+
 class MoveWidget(IntEnum):
     STEP_1 = 0
     STEP_5 = 1
@@ -89,6 +99,7 @@ _WIDGETS = {
     Page.CHAMBER_TIP: ChamberTipWidget,
     Page.MOVE: MoveWidget,
     Page.MOVE_ERROR: MoveErrorWidget,
+    Page.FILAMENT: FilamentToolsWidget,
 }
 
 

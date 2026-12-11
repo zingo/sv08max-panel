@@ -60,6 +60,9 @@ class MoveScreen(BaseScreen):
             return True
         if widget == 101:
             return True
+        if widget == 121:
+            ctx.show_page(Page.FILAMENT)
+            return True
         if widget in (0, 1, 2, 3):
             self.step_index = widget
             self.step = _STEP_VALUES[widget]

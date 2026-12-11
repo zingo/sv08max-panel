@@ -172,7 +172,12 @@ class MoonrakerClient:
             or name.startswith("gcode_macro _LOADING_LIGHT")
             for name in available
         )
+        self.state.has_long_unload = (
+            "gcode_macro BUFFER_LONG_UNLOAD_FILAMENT" in available
+            and "buffer_stepper filament_buffer" in available
+        )
         log.info("moonraker: demon macros=%s", self.state.has_demon)
+        log.info("moonraker: long unload=%s", self.state.has_long_unload)
         log.info(
             "moonraker: fans %s, led %s",
             self.state.fan_objects,
