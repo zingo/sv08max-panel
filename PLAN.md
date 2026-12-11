@@ -1,6 +1,6 @@
 # SV08 Max Panel — Python client for the stock TJC screen
 
-**Status:** compatibility mode v1 (M0/M1 complete; printing, operate, filament, fans/LED, Wi-Fi and overlays implemented)
+**Status:** compatibility mode v1 (M0/M1/M2 complete; files, filament calibration, system/network and canvas milestones remain)
 **Target:** Sovol SV08 Max (SPI-XI host, Debian 11 Bullseye, aarch64)
 **Panel:** TJC4827X243_011C, 480×272, 16 MB flash, capacitive, `/dev/ttyS4` @ 115200 8N1
 **License:** MIT
@@ -684,6 +684,10 @@ page 21, which is the intended dashboard transition.
 - Navigation across existing pages.
 
 ### M2 — print / tune / temperature / move via stock pages (P0)
+
+**Status: complete.** Move page 37, move-error page 38, and homing page 39 are
+implemented, including relative jog, home, motor release, and Z clamping.
+
 - Port `TJC_PAGE_PRINTING`, `TJC_PAGE_OPERATE`, `TJC_PAGE_MOVE`, and the
   temperature pages.
 - Pause/resume/cancel, speed/flow/fan/Z-offset, jog/home/motors off.

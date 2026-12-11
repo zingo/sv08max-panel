@@ -219,6 +219,20 @@ class StateTests(unittest.TestCase):
         state.apply_cpu_throttled({"flags": []})
         self.assertIsNone(state.messages.current)
 
+    def test_toolhead_position_and_move_error(self):
+        state = PrinterState()
+        state.apply_status(
+            {
+                "toolhead": {"homed_axes": "xyz"},
+                "gcode_move": {"position": [1.0, 2.0, 3.0]},
+            }
+        )
+        self.assertEqual(state.homed_axes, "xyz")
+        self.assertEqual(state.position, (1.0, 2.0, 3.0))
+        state.apply_gcode_response("!! Move out of range: 0.0 0.0 0.0")
+        self.assertIn("Move out of range", state.move_error)
+        self.assertIsNone(state.messages.current)
+
     def test_progress_clamped(self):
         state = PrinterState()
         state.apply_status({"display_status": {"progress": 1.5}})

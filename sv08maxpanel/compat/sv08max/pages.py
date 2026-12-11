@@ -19,6 +19,9 @@ class Page(IntEnum):
     IF_STOP = 32
     PRINT_FILAMENT = 78
     PAUSE_TIP = 84
+    MOVE = 37
+    MOVE_ERROR = 38
+    HOMING = 39
     TEMP_KEYPAD = 41
     FAN_LED = 67
     # Legacy 2-row page; the app uses FAN_LED with blank slots instead.
@@ -32,6 +35,10 @@ class MainWidget(IntEnum):
     LED = 2
     WIFI = 3
     CHAMBER_TEMP = 4
+    MENU_MAIN = 100
+    MENU_TOOLS = 101
+    MENU_FILES = 102
+    MENU_SETTINGS = 103
 
 
 class WifiWidget(IntEnum):
@@ -51,6 +58,28 @@ class ChamberTipWidget(IntEnum):
     YES = 0
 
 
+class MoveWidget(IntEnum):
+    STEP_1 = 0
+    STEP_5 = 1
+    STEP_10 = 2
+    STEP_50 = 3
+    X_PLUS = 4
+    X_MINUS = 5
+    Y_PLUS = 6
+    Y_MINUS = 7
+    Z_PLUS = 8
+    Z_MINUS = 9
+    HOME_XY = 10
+    HOME_Z = 11
+    HOME_ALL = 12
+    UNLOCK = 13
+
+
+class MoveErrorWidget(IntEnum):
+    OK = 0
+    RESTART = 1
+
+
 _WIDGETS = {
     Page.MAIN: MainWidget,
     Page.WIFI: WifiWidget,
@@ -58,6 +87,8 @@ _WIDGETS = {
     Page.FAN_LED: FanWidget,
     Page.FAN_LED_NO_CHAMBER: FanWidget,
     Page.CHAMBER_TIP: ChamberTipWidget,
+    Page.MOVE: MoveWidget,
+    Page.MOVE_ERROR: MoveErrorWidget,
 }
 
 

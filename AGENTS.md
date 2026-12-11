@@ -23,8 +23,8 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - Treat Demon macros as optional: never require them. Prefer standard
   Klipper/Moonraker objects and feature-detect optional extras.
 - Status: **compatibility mode implemented** — serial/TJC, Moonraker
-  client/state, main page, temperature keypad, configured ranges, heater power,
-  Wi-Fi/IP popup, and fan/LED page; on-printer tested.
+  client/state, main page, temperature keypad, move/jog/homing, printing,
+  operate, filament, Wi-Fi/IP, fan/LED, and message overlays; on-printer tested.
 
 ### Supported hardware / scope
 
@@ -45,7 +45,7 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - `docs/developer.md` — optional local TFT decompile/page-map workflow.
 - `LICENSE` — MIT.
 - Python package `sv08maxpanel/` with protocol/serial/Moonraker/state/main page.
-- `tests/` — 79 unit tests (protocol parser/encoding, state merge/ranges,
+- `tests/` — 88 unit tests (protocol parser/encoding, state merge/ranges,
   compat mapping).
 - `requirements.txt`, `pyproject.toml`, `install.sh`, `systemd/`, config example.
 - No CI yet; on-printer verification via `tools/test-panel.sh` (logs to
@@ -83,8 +83,13 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
   `# SPDX-License-Identifier: MIT` and a copyright line.
 - **Do not copy** vendor `zhongchuang` code or GPLv3 code from
   `display_connector` / `klipmi`. Use them as behavioural references only.
-- Do not push branches, create/update/merge PRs, or upload releases unless
-  explicitly asked to do so.
+- **GitHub changes require explicit approval.** Do not push branches, create,
+  update, or merge PRs, upload releases, or post issue/PR comments unless the
+  user explicitly asks for that action in the current request. Finishing an
+  implementation, fixing a bug, saying "let's do X", naming a PR number, or
+  saying "continue/fix it locally/on the PR" is **not** permission to push or
+  update a PR. Only an explicit "push", "upload", or "update the PR" authorizes
+  GitHub changes. Keep changes local, report them, and wait for approval.
 - Do not redistribute the vendor TFT (`众创klipper.tft`).
 - Never use `shell=True` or build shell strings from file names/UI input.
 - Confirm destructive actions (cancel print, reboot, update, flash).

@@ -1,0 +1,123 @@
+import unittest
+
+from sv08maxpanel.compat.sv08max.pages import MainWidget, MoveWidget, Page
+from sv08maxpanel.config import UiConfig
+from sv08maxpanel.moonraker.state import PrinterState
+from sv08maxpanel.screens.homing import HomingScreen
+from sv08maxpanel.screens.main import MainScreen
+from sv08maxpanel.screens.move import MoveScreen
+from sv08maxpanel.screens.move_error import MoveErrorScreen
+
+
+class FakePanel:
+    def __init__(self) -> None:
+        self.sent: list[bytes] = []
+
+    def send(self, data: bytes) -> bool:
+        self.sent.append(data)
+        return True
+
+
+class FakeContext:
+    def __init__(self) -> None:
+        self.pages: list[Page] = []
+        self.gcode: list[str] = []
+
+    def show_page(self, page: Page) -> None:
+        self.pages.append(page)
+
+    def return_page(self) -> None:
+        pass
+
+    def run_gcode(self, script: str) -> None:
+        self.gcode.append(script)
+
+
+class MoveTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.panel = FakePanel()
+        self.ctx = FakeContext()
+        self.state = PrinterState()
+
+    def test_main_tools_opens_move(self):
+        screen = MainScreen(self.panel, self.state, UiConfig())
+        self.assertTrue(screen.handle_component(MainWidget.MENU_TOOLS, self.ctx))
+        self.assertEqual(self.ctx.pages, [Page.MOVE])
+
+    def test_motor_button_matches_homed_axes(self):
+        screen = MoveScreen(self.panel, self.state)
+        self.state.homed_axes = "xyz"
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b14.picc=40", sent)
+        self.assertIn(b"b14.picc2=41", sent)
+        self.panel.sent.clear()
+        self.state.homed_axes = ""
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b14.picc=42", sent)
+        self.assertIn(b"b14.picc2=43", sent)
+
+    def test_step_selection_pictures(self):
+        screen = MoveScreen(self.panel, self.state)
+        screen.handle_component(MoveWidget.STEP_10, self.ctx)
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b3.picc=40", sent)
+        self.assertIn(b"b4.picc=40", sent)
+        self.assertIn(b"b5.picc=41", sent)
+        self.assertIn(b"b17.picc=40", sent)
+        self.assertIn(b"b5.picc2=41", sent)
+
+    def test_steps_axes_and_z_clamp(self):
+        self.state.position = (0.0, 0.0, 5.0)
+        screen = MoveScreen(self.panel, self.state)
+        screen.handle_component(MoveWidget.STEP_50, self.ctx)
+        screen.handle_component(MoveWidget.X_PLUS, self.ctx)
+        screen.handle_component(MoveWidget.Y_MINUS, self.ctx)
+        screen.handle_component(MoveWidget.Z_MINUS, self.ctx)
+        self.assertEqual(
+            self.ctx.gcode,
+            [
+                "G91\nG1 X+50 F7800\nG90",
+                "G91\nG1 Y-50 F7800\nG90",
+                "G91\nG1 Z-5 F7800\nG90",
+            ],
+        )
+
+    def test_home_and_unlock(self):
+        screen = MoveScreen(self.panel, self.state)
+        screen.handle_component(MoveWidget.HOME_XY, self.ctx)
+        screen.handle_component(MoveWidget.HOME_Z, self.ctx)
+        screen.handle_component(MoveWidget.HOME_ALL, self.ctx)
+        screen.handle_component(MoveWidget.UNLOCK, self.ctx)
+        self.assertEqual(
+            self.ctx.gcode, ["G28 X\nG28 Y", "G28 Z", "G28", "M84"]
+        )
+        self.assertEqual(self.ctx.pages, [Page.HOMING, Page.HOMING, Page.HOMING])
+
+    def test_move_error_restart_firmware(self):
+        self.state.move_error = "Move out of range"
+        screen = MoveErrorScreen(self.panel, self.state)
+        self.assertTrue(screen.handle_component(1, self.ctx))
+        self.assertEqual(self.ctx.gcode, ["FIRMWARE_RESTART"])
+        self.assertEqual(self.ctx.pages, [Page.STARTING])
+        self.assertEqual(self.state.move_error, "")
+        self.assertEqual(self.state.klippy_state, "startup")
+
+    def test_move_error_back(self):
+        self.state.move_error = "Move out of range"
+        screen = MoveErrorScreen(self.panel, self.state)
+        screen.update()
+        self.assertIn(b'Move out of range', b"".join(self.panel.sent))
+        self.assertTrue(screen.handle_component(0, self.ctx))
+        self.assertEqual(self.state.move_error, "")
+        self.assertEqual(self.ctx.pages, [Page.MOVE])
+
+    def test_homing_page(self):
+        screen = HomingScreen(self.panel)
+        screen.update()
+        self.assertIn(b"Homing, please wait", b"".join(self.panel.sent))
+
+
+if __name__ == "__main__":
+    unittest.main()

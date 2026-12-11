@@ -34,6 +34,9 @@ class PrinterState:
     print_speed_factor: float = 1.0
     flow_factor: float = 1.0
     z_offset: float = 0.0
+    position: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    homed_axes: str = ""
+    move_error: str = ""
     has_demon: bool = False
     prompt: Prompt = field(default_factory=Prompt)
     messages: MessageCenter = field(default_factory=MessageCenter)
@@ -85,6 +88,9 @@ class PrinterState:
         if apply_prompt_line(self.prompt, message):
             return
         line = message.strip()
+        if line.startswith("!!") and "Move out of range" in line:
+            self.move_error = line[2:].strip()
+            return
         if line.startswith("!!"):
             payload = line[2:].strip()
             severity = _response_severity(payload)
@@ -218,8 +224,19 @@ class PrinterState:
             elif self.klippy_state == "ready" and old_state in ("shutdown", "error"):
                 self.messages.clear_source("Klipper")
 
+        toolhead = status.get("toolhead")
+        if isinstance(toolhead, dict):
+            self.homed_axes = str(toolhead.get("homed_axes", self.homed_axes))
+
         gcode_move = status.get("gcode_move")
         if isinstance(gcode_move, dict):
+            position = gcode_move.get("position")
+            if isinstance(position, list) and len(position) >= 3:
+                self.position = (
+                    _number(position[0]),
+                    _number(position[1]),
+                    _number(position[2]),
+                )
             if "speed" in gcode_move:
                 self.print_speed = _number(gcode_move["speed"])
             if "speed_factor" in gcode_move:
