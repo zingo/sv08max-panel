@@ -11,6 +11,9 @@ from .base import BaseScreen, ScreenContext
 from .widgets import TftWriter
 
 _STEP_VALUES = (1, 5, 10, 50)
+_STEP_BUTTONS = ("b3", "b4", "b5", "b17")
+_STEP_NORMAL = 40
+_STEP_SELECTED = 41
 _MOVE_SPEED = 7800
 
 
@@ -22,6 +25,7 @@ class MoveScreen(BaseScreen):
         self.state = state
         self.writer = TftWriter(panel)
         self.step = 1
+        self.step_index = 0
         self.homing_started = 0.0
 
     def reset(self) -> None:
@@ -30,6 +34,13 @@ class MoveScreen(BaseScreen):
     def update(self) -> None:
         self.writer.text("t2", "OFF" if self.state.homed_axes else "ON")
         self.writer.value("variable24", self.step)
+        self._show_steps()
+
+    def _show_steps(self) -> None:
+        for index, button in enumerate(_STEP_BUTTONS):
+            picture = _STEP_SELECTED if index == self.step_index else _STEP_NORMAL
+            self.writer.picture(button, picture)
+            self.writer.picture2(button, picture)
 
     def handle_component(self, widget: int, ctx: ScreenContext) -> bool:
         state = self.state
@@ -40,8 +51,10 @@ class MoveScreen(BaseScreen):
         if widget == 101:
             return True
         if widget in (0, 1, 2, 3):
+            self.step_index = widget
             self.step = _STEP_VALUES[widget]
             self.writer.value("variable24", self.step)
+            self._show_steps()
             return True
         if widget in (4, 5, 6, 7, 8, 9):
             axis, direction = _axis_move(widget)

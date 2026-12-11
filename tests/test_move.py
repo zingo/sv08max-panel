@@ -44,6 +44,16 @@ class MoveTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(MainWidget.MENU_TOOLS, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.MOVE])
 
+    def test_step_selection_pictures(self):
+        screen = MoveScreen(self.panel, self.state)
+        screen.handle_component(MoveWidget.STEP_10, self.ctx)
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b3.picc=40", sent)
+        self.assertIn(b"b4.picc=40", sent)
+        self.assertIn(b"b5.picc=41", sent)
+        self.assertIn(b"b17.picc=40", sent)
+        self.assertIn(b"b5.picc2=41", sent)
+
     def test_steps_axes_and_z_clamp(self):
         self.state.position = (0.0, 0.0, 5.0)
         screen = MoveScreen(self.panel, self.state)
