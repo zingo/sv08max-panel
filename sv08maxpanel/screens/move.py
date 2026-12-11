@@ -15,6 +15,9 @@ _STEP_VALUES = (1, 5, 10, 50)
 _STEP_BUTTONS = ("b3", "b4", "b5", "b17")
 _STEP_NORMAL = 40
 _STEP_SELECTED = 41
+_MOTOR_BUTTON = "b14"
+_MOTOR_HELD = (40, 41)
+_MOTOR_RELEASED = (42, 43)
 _MOVE_SPEED = 7800
 
 
@@ -36,6 +39,11 @@ class MoveScreen(BaseScreen):
         self.panel.send(raw("tm1.en=0"))
         self.panel.send(number("variable24", 0))
         self.writer.text("t2", "OFF" if self.state.homed_axes else "ON")
+        normal, pressed = (
+            _MOTOR_HELD if self.state.homed_axes else _MOTOR_RELEASED
+        )
+        self.writer.picture(_MOTOR_BUTTON, normal)
+        self.writer.picture2(_MOTOR_BUTTON, pressed)
         self._show_steps()
 
     def _show_steps(self) -> None:

@@ -44,6 +44,20 @@ class MoveTests(unittest.TestCase):
         self.assertTrue(screen.handle_component(MainWidget.MENU_TOOLS, self.ctx))
         self.assertEqual(self.ctx.pages, [Page.MOVE])
 
+    def test_motor_button_matches_homed_axes(self):
+        screen = MoveScreen(self.panel, self.state)
+        self.state.homed_axes = "xyz"
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b14.picc=40", sent)
+        self.assertIn(b"b14.picc2=41", sent)
+        self.panel.sent.clear()
+        self.state.homed_axes = ""
+        screen.update()
+        sent = b"".join(self.panel.sent)
+        self.assertIn(b"b14.picc=42", sent)
+        self.assertIn(b"b14.picc2=43", sent)
+
     def test_step_selection_pictures(self):
         screen = MoveScreen(self.panel, self.state)
         screen.handle_component(MoveWidget.STEP_10, self.ctx)
