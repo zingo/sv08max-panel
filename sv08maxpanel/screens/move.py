@@ -6,6 +6,7 @@ import time
 
 from ..compat.sv08max.pages import MoveWidget, Page
 from ..moonraker.state import PrinterState
+from ..panel.protocol import raw
 from ..panel.serial import Panel
 from .base import BaseScreen, ScreenContext
 from .widgets import TftWriter
@@ -26,14 +27,18 @@ class MoveScreen(BaseScreen):
         self.writer = TftWriter(panel)
         self.step = 1
         self.step_index = 0
+        self._timer_disabled = False
         self.homing_started = 0.0
 
     def reset(self) -> None:
         self.writer.reset()
 
     def update(self) -> None:
+        if not self._timer_disabled:
+            self.panel.send(raw("tm1.en=0"))
+            self._timer_disabled = True
         self.writer.text("t2", "OFF" if self.state.homed_axes else "ON")
-        self.writer.value("variable24", self.step)
+        self.writer.value("variable24", 0)
         self._show_steps()
 
     def _show_steps(self) -> None:
@@ -53,7 +58,7 @@ class MoveScreen(BaseScreen):
         if widget in (0, 1, 2, 3):
             self.step_index = widget
             self.step = _STEP_VALUES[widget]
-            self.writer.value("variable24", self.step)
+            self.writer.value("variable24", 0)
             self._show_steps()
             return True
         if widget in (4, 5, 6, 7, 8, 9):

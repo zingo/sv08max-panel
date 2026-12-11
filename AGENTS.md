@@ -86,8 +86,10 @@ driven through Moonraker. It replaces the proprietary `makerbase-client` /
 - **GitHub changes require explicit approval.** Do not push branches, create,
   update, or merge PRs, upload releases, or post issue/PR comments unless the
   user explicitly asks for that action in the current request. Finishing an
-  implementation, fixing a bug, or saying "let's do X" is **not** permission to
-  push or open a PR. Keep changes local, report them, and wait for approval.
+  implementation, fixing a bug, saying "let's do X", naming a PR number, or
+  saying "continue/fix it locally/on the PR" is **not** permission to push or
+  update a PR. Only an explicit "push", "upload", or "update the PR" authorizes
+  GitHub changes. Keep changes local, report them, and wait for approval.
 - Do not redistribute the vendor TFT (`众创klipper.tft`).
 - Never use `shell=True` or build shell strings from file names/UI input.
 - Confirm destructive actions (cancel print, reboot, update, flash).
